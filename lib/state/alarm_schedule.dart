@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show AlarmConfirmation;
 import 'fajr_alarm.dart' show FajrPlan;
+import 'prayer_buzz.dart' show PrayerBuzzPlan;
 
 /// The physical band that received the persisted SET_ALARM.
 const kAlarmRemoteId = 'alarm_remote_id';
@@ -350,12 +351,21 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   DateTime? now,
   FajrPlan? fajr,
   List<int>? fajrFallback,
+  PrayerBuzzPlan? prayers,
 }) async {
   final weekly = nextAlarmOccurrence(schedule, now ?? DateTime.now());
+  // Every source for the strap's one slot; the earliest wins. With only
+  // weekly + Fajr this is exactly the old weekly-vs-Fajr choice; the prayer
+  // buzzes (prayer_buzz.dart) borrow the slot only while they come first.
+  // Ties keep Fajr.
   final fajrNext = fajr?.next;
+  final prayerNext = prayers?.next;
   final useFajr =
-      fajrNext != null && (weekly == null || fajrNext.isBefore(weekly));
-  final next = useFajr ? fajrNext : weekly;
+      fajrNext != null && (weekly == null || fajrNext.isBefore(weekly)) &&
+          (prayerNext == null || !prayerNext.isBefore(fajrNext));
+  final usePrayer = !useFajr &&
+      prayerNext != null && (weekly == null || prayerNext.isBefore(weekly));
+  final next = useFajr ? fajrNext : usePrayer ? prayerNext : weekly;
   if (next == null) {
     // Nothing enabled. Toggling every weekday off individually (rather than
     // an explicit cancel-all) must not leave the strap holding its last arm
@@ -377,7 +387,13 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   }
   var r = useFajr
       ? await engine.armAlarm(next, haptics: fajr!.haptics)
-      : await engine.armAlarm(next);
+      : usePrayer
+          ? await engine.armAlarm(next, haptics: prayers!.haptics)
+          : await engine.armAlarm(next);
+  if (usePrayer && r.armed == null) {
+    // The band refused the short prayer pattern: the stock one still buzzes.
+    r = await engine.armAlarm(next);
+  }
   if (useFajr && r.armed == null && fajrFallback != null) {
     // The band refused the long Fajr pattern — try the user's own buzzes.
     r = await engine.armAlarm(next, haptics: fajrFallback);
