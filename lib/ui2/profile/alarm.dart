@@ -197,6 +197,8 @@ class AlarmScreen extends StatelessWidget {
         "Saved, but the band hasn't taken it yet — it's sent again on the next sync");
     // The Fajr alarm is a personal addition: its copy is English only.
     const noTimes = "Couldn't get prayer times — check the internet connection";
+    const ownPattern =
+        'The band refused the long buzz — the test (and Fajr) use your Buzzes and Gap instead';
     const stockPattern =
         'The band refused the custom pattern — the test (and Fajr) use its standard alarm buzz';
     Future<void> onBand(Future<bool> write) async {
@@ -222,19 +224,22 @@ class AlarmScreen extends StatelessWidget {
       fajrNext: app.fajrAlarmNext,
       fajrPrayer: app.fajrPrayerNext,
       fajrSource: app.fajrLocationSource,
-      onSetFajr: ({enabled, offsetMinutes, buzzCount, pauseSteps}) async {
+      onSetFajr: ({enabled, offsetMinutes, buzzCount, pauseSteps, longBuzz}) async {
         final onBandNow = await app.setFajrAlarm(
             enabled: enabled,
             offsetMinutes: offsetMinutes,
             buzzCount: buzzCount,
-            pauseSteps: pauseSteps);
+            pauseSteps: pauseSteps,
+            longBuzz: longBuzz);
         if (!onBandNow) throw Exception(notOnBand);
       },
       onRefreshFajr: () async {
         if (!await app.refreshFajrTimes()) throw Exception(noTimes);
       },
       onTestFajr: () async {
-        if (await app.testFajrAlarm()) throw Exception(stockPattern);
+        final used = await app.testFajrAlarm();
+        if (used == 1) throw Exception(ownPattern);
+        if (used == 2) throw Exception(stockPattern);
       },
     );
   }
@@ -288,6 +293,7 @@ class AlarmScreenView extends StatelessWidget {
     int? offsetMinutes,
     int? buzzCount,
     int? pauseSteps,
+    bool? longBuzz,
   })? onSetFajr;
   final Future<void> Function()? onRefreshFajr, onTestFajr;
 
@@ -459,10 +465,10 @@ class AlarmScreenView extends StatelessWidget {
       'sharjah' => _fajrText('Sharjah (no location yet)'),
       _ => _fajrText('Not fetched yet'),
     };
-    Future<void> set({bool? on, int? off, int? n, int? gap}) async {
+    Future<void> set({bool? on, int? off, int? n, int? gap, bool? long}) async {
       if (onSetFajr == null) return;
       await onSetFajr!(
-          enabled: on, offsetMinutes: off, buzzCount: n, pauseSteps: gap);
+          enabled: on, offsetMinutes: off, buzzCount: n, pauseSteps: gap, longBuzz: long);
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -486,13 +492,20 @@ class AlarmScreenView extends StatelessWidget {
                   const [0, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120],
                   (m) => '$m min',
                   (m) => set(off: m))),
+          SetRow(LucideIcons.bellRing, C.yellow, _fajrText('Long buzz'),
+              value: f.longBuzz ? (l?.stateOn ?? 'On') : (l?.stateOff ?? 'Off'),
+              chevron: false,
+              onTap: () => _run(c, () => set(long: !f.longBuzz),
+                  f.longBuzz
+                      ? _fajrText('Long buzz off: only the buzzes below')
+                      : _fajrText('Long buzz on: about 25 s, repeated after 2 and 4 min until you double-tap the band'))),
           SetRow(LucideIcons.vibrate, C.orange, _fajrText('Buzzes'),
               value: '${f.buzzCount}',
               chevron: false,
               onTap: () => _pickNumber(
                   c,
                   _fajrText('Buzzes'),
-                  [for (var i = 1; i <= 10; i++) i, 15, 20],
+                  [for (var i = 1; i <= FajrAlarmSettings.maxCount; i++) i],
                   (n) => '$n',
                   (n) => set(n: n))),
           SetRow(LucideIcons.timer, C.purple,

@@ -54,6 +54,9 @@ const Map<String, String> kPrefsNotBackedUp = {
   'fajr_alarm_fetched_at_ms': 'when this phone last fetched prayer times',
   'fajr_alarm_coords_v1': 'the location this phone fetched prayer times for',
   'fajr_alarm_coords_source': 'how this phone found that location',
+  'fajr_alarm_repeat_at': 'a pending repeat of this morning’s Fajr buzz; over within minutes',
+  'fajr_alarm_repeat_n': 'how many repeats this morning’s Fajr buzz has had',
+  'fajr_test_until_ms': 'a test buzz in progress; over within two minutes',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
   'health_upload_last_ts': 'upload cursor for this installation',
@@ -118,6 +121,7 @@ class ImportSummary extends MapView<String, int> {
 const Map<String, String> kPrefTypes = {
   'fajr_alarm_buzz_count': 'int',
   'fajr_alarm_enabled': 'bool',
+  'fajr_alarm_long_buzz': 'bool',
   'fajr_alarm_pause_steps': 'int',
   'fajr_alarm_offset_min': 'int',
   'activity.nap_auto_log_since_sec': 'int',

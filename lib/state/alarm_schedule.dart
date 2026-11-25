@@ -349,6 +349,7 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   required int? currentArmedEpoch,
   DateTime? now,
   FajrPlan? fajr,
+  List<int>? fajrFallback,
 }) async {
   final weekly = nextAlarmOccurrence(schedule, now ?? DateTime.now());
   final fajrNext = fajr?.next;
@@ -377,6 +378,10 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   var r = useFajr
       ? await engine.armAlarm(next, haptics: fajr!.haptics)
       : await engine.armAlarm(next);
+  if (useFajr && r.armed == null && fajrFallback != null) {
+    // The band refused the long Fajr pattern — try the user's own buzzes.
+    r = await engine.armAlarm(next, haptics: fajrFallback);
+  }
   if (useFajr && r.armed == null) {
     // The band refused (or never got) the custom pattern — arm the stock one.
     r = await engine.armAlarm(next);
