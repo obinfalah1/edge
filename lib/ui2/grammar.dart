@@ -425,7 +425,8 @@ class ChartPanel extends StatelessWidget {
     final panel = Container(
       key: panelKey,
       decoration: BoxDecoration(
-        color: p.card2,
+        // Observatory: a frosted inset, not a solid slab.
+        color: p.dark ? p.wash(p.ink, strength: .35) : p.card2,
         borderRadius: R.rMd,
         border: scrubbed ? Border.all(color: color, width: _border) : null,
       ),

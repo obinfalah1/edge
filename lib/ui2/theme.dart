@@ -584,8 +584,9 @@ class O {
   static const star = Color(0xFFFFFFFF);
   static const starGlow = Color(0xFFBFD4FF);
   static const clear = Color(0x00000000);
-  static const lightGlassFill = Color(0x9EFFFFFF);
+  static const lightGlassFill = Color(0xB8FFFFFF);
   static const lightGlassRim = Color(0xFFFFFFFF);
+  static const lightGlassEdge = Color(0x1A1B2233);
   /// The Awake lane: a pale rose, the lightest of the four sleep lanes.
   static const awake = Color(0xFFFFC9D6);
 
@@ -617,7 +618,8 @@ class O {
       return BoxDecoration(
         color: lightGlassFill,
         borderRadius: radius,
-        border: Border.all(color: lightGlassRim, width: 1),
+        // A faint ink hairline: a white rim vanishes on the cream page.
+        border: Border.all(color: lightGlassEdge, width: 1),
       );
     }
     return BoxDecoration(

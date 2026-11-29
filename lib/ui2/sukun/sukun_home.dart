@@ -724,7 +724,9 @@ class SukunMoreHint extends StatelessWidget {
 /// (mint), Strain (amber), Sleep (periwinkle). Each opens its own screen.
 class SukunVitals extends StatelessWidget {
   final SkyState sky;
-  final List<({String label, String value, double? fraction, Color color, VoidCallback onTap})> items;
+  /// [value] null = nothing measured: the stone shows the metric's [icon]
+  /// in an empty ring and says so, never a dash.
+  final List<({String label, String? value, IconData icon, double? fraction, Color color, VoidCallback onTap})> items;
   /// Side by side (very large text) instead of stacked.
   final bool horizontal;
   const SukunVitals({super.key, required this.sky, required this.items, this.horizontal = false});
@@ -736,7 +738,7 @@ class SukunVitals extends StatelessWidget {
       for (final it in items)
         Pressable(
           onTap: it.onTap,
-          semanticLabel: '${it.label} ${it.value}',
+          semanticLabel: it.value == null ? '${it.label}, no reading yet' : '${it.label} ${it.value}',
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: S.x1),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -745,13 +747,15 @@ class SukunVitals extends StatelessWidget {
                 color: it.color,
                 size: 48,
                 thick: .13,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Text(it.value, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800)),
-                  ),
-                ),
+                child: it.value == null
+                    ? Icon(it.icon, size: 18, color: ink.withValues(alpha: .45))
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Text(it.value!, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
               ),
               const SizedBox(height: 4),
               SizedBox(

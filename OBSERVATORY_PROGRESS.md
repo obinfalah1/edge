@@ -22,3 +22,13 @@ Owner rule: build locally only; no push, no IPA until the owner says so.
 - Alarm weekly schedule stays as rows (per-day wake times and smart windows need them); no M–S chip strip.
 - Buzzes stay a 1–7 picker row (a 3/5/7 selector would drop counts).
 - The live sky keeps the real sky model colours (no painted dawn glow before Fajr).
+
+## 2026-11-30 later — "perfect, 1:1, no weird shadows" pass
+- Weird shadows were the glass drop shadows showing THROUGH the see-through panels (a dark slab under every card and the tab bar). Removed; glass keeps its rim. Light glass now has a faint ink edge.
+- Today matched to FigCraft rhythm (fixed top gap, 164 pt numerals, arc height); compact on short phones (<840 pt).
+- Big text (3.1x): prayer rail becomes rows, sleep ring under the number, stones side by side, alarm dawn line hidden, start card stacked.
+- Codex (GPT-6.2 Sol) review 1130-014943-3428: 3 medium findings, all confirmed and fixed (Fajr marker offset, bare dash in stones, start card clipping at 3.1x).
+- ios-review + impeccable critique fixes: HR broadcast switch, 2-line nav subtitle, glass date bar, frosted chart readout, gold doctor-report button, Settings group capitals, periwinkle avatar, inset start card.
+- Tests: 1153/1154 ui2 + start card pass; the one failure (ui2_wellness_meds_not_due_test) passes alone 3/3 = flaky under the parallel run, not UI.
+- Test edits (each reflects a UI move, none weakens a check): Home tests open HomeScreen(details: true) since Home = Sukun Today; gallery test scrolls to Version and reads DEVELOPER caps; Your day no longer carries the profile avatar.
+- Still differs from FigCraft: no painted dawn glow before Fajr (live sky model), no battery days-left (Edge exposes no forecast to the UI), weekly alarm stays as rows, buzzes stay a 1-7 picker.

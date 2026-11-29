@@ -2431,11 +2431,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               app.alarmConfirmed;
           final battery = deviceBatteryOf(c);
           final d = _d;
-          String pct(Metric? m) => m?.value == null ? '—' : '${m!.value!.round()}%';
-          String strain(Metric? m) => m?.value == null ? '—' : m!.value!.toStringAsFixed(1);
-          String hmShort(Metric? m) {
+          // Null when nothing was measured: the stone shows an empty ring
+          // and its icon, never a dash.
+          String? pct(Metric? m) => m?.value == null ? null : '${m!.value!.round()}%';
+          String? strain(Metric? m) => m?.value == null ? null : m!.value!.toStringAsFixed(1);
+          String? hmShort(Metric? m) {
             final v = m?.value;
-            if (v == null) return '—';
+            if (v == null) return null;
             final mins = v.round();
             return '${mins ~/ 60}h${(mins % 60).toString().padLeft(2, '0')}';
           }
@@ -2484,13 +2486,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ),
               const SizedBox(width: S.x2, height: S.x3),
               SukunVitals(sky: sky, horizontal: bigText(c), items: [
-                (label: 'Recovery', value: pct(d?.readiness),
+                (label: 'Recovery', value: pct(d?.readiness), icon: LucideIcons.heartPulse,
                     fraction: d?.readiness.value == null ? null : d!.readiness.value! / 100,
                     color: C.green, onTap: () => go(c, const ReadinessDetail())),
-                (label: 'Strain', value: strain(d?.strain),
+                (label: 'Strain', value: strain(d?.strain), icon: LucideIcons.zap,
                     fraction: d?.strain.value == null ? null : d!.strain.value! / 21,
                     color: C.purple, onTap: () => go(c, const DayStrainDetail())),
-                (label: 'Sleep', value: hmShort(d?.sleepMin),
+                (label: 'Sleep', value: hmShort(d?.sleepMin), icon: LucideIcons.moon,
                     fraction: d?.sleepMin.value == null || d?.sleepNeedMin.value == null
                         ? null
                         : d!.sleepMin.value! / d.sleepNeedMin.value!,

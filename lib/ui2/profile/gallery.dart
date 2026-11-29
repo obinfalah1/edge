@@ -193,9 +193,9 @@ Map<String, Widget> componentCases() => {
       'sukun_sky': SizedBox(height: 200, child: SukunSkyBackdrop(sky: _sukunNight)),
       // Observatory pieces.
       'sukun_vitals': _onSky(_sukunNight, Align(alignment: Alignment.centerRight, child: SukunVitals(sky: _sukunNight, items: [
-        (label: 'Recovery', value: '71%', fraction: .71, color: C.green, onTap: () {}),
-        (label: 'Strain', value: '8.4', fraction: .4, color: C.purple, onTap: () {}),
-        (label: 'Sleep', value: '6h42', fraction: .84, color: C.blue, onTap: () {}),
+        (label: 'Recovery', value: '71%', icon: LucideIcons.heartPulse, fraction: .71, color: C.green, onTap: () {}),
+        (label: 'Strain', value: null, icon: LucideIcons.zap, fraction: null, color: C.purple, onTap: () {}),
+        (label: 'Sleep', value: '6h42', icon: LucideIcons.moon, fraction: .84, color: C.blue, onTap: () {}),
       ]))),
       'obs_backdrop': const SizedBox(height: 220, child: ObsBackdrop(accent: C.blue, accent2: C.indigo)),
       'obs_page': SizedBox(height: 220, child: ObsPage(accent: C.green, child: Padding(

@@ -697,8 +697,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           _ => _labs(c),
         },
       const SizedBox(height: S.x4),
-      BigButton(uiText(c, 'Share a report for your doctor'),
-          icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
+      GoldButton(uiText(c, 'Share a report for your doctor'),
+          icon: LucideIcons.fileText, onTap: () => _shareReport(c)),
       const HelpEntry(topic: GuideTopic.health),
     ]);
   }

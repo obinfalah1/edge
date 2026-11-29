@@ -132,23 +132,28 @@ class StartCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x4, S.x4),
-              child: IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Flex(
+                    direction: bigText(c) ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: bigText(c) ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                    children: [
+                  (bigText(c) ? (Widget w) => w : (Widget w) => Expanded(child: w))(
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      // The label sits directly on the count (pinned by its test).
                       Text(label,
                           style: F.eyebrow.copyWith(color: ink.withValues(alpha: .7), fontWeight: FontWeight.w700)),
-                      const SizedBox(height: S.x1),
-                      Text('$count $noun',
-                          style: FO.pushed.copyWith(color: ink),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      // Never cut, never broken mid-word: very large text
+                      // shrinks the line to the card's width instead.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('$count $noun', style: FO.pushed.copyWith(color: ink), maxLines: 1),
+                      ),
                       const SizedBox(height: S.x1),
                       Text(subText,
                           style: F.body.copyWith(color: ink.withValues(alpha: .72), fontWeight: FontWeight.w700),
-                          maxLines: 1,
+                          maxLines: bigText(c) ? 3 : 1,
                           overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: S.x10),
+                      SizedBox(height: bigText(c) ? S.x3 : S.x10),
                     ]),
                   ),
                   Container(
@@ -159,7 +164,6 @@ class StartCard extends StatelessWidget {
                     child: Icon(LucideIcons.play, size: 26, color: Color.lerp(accent, C.white, .2)),
                   ),
                 ]),
-              ),
             ),
           ]),
         ),

@@ -1667,8 +1667,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             ]),
             // Observatory: where Fajr fell in the night, when it fell inside it.
             if (_fajrFrac(n) case (final f, final label))
-              Align(
-                alignment: Alignment(f * 2 - 1, 0),
+              // The LINE sits at f of the plot width; the 64 pt box is
+              // centred on it (an Align would put the box's centre at
+              // 32 + f × (width − 64), off by up to 25 pt near the ends).
+              Positioned.fill(child: LayoutBuilder(builder: (c, box) => Stack(clipBehavior: Clip.none, children: [
+              Positioned(
+                left: f * box.maxWidth - 32,
+                top: 0,
+                bottom: 0,
                 child: IgnorePointer(
                   child: SizedBox(
                     width: 64,
@@ -1698,6 +1704,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                   ),
                 ),
               ),
+              ]))),
             if (_fracIn(_scrubT, _spanOf(n)) case final f?)
               // Aligned by fraction rather than by a measured offset, so the
               // cursor needs no width from the layout.
