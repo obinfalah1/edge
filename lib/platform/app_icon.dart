@@ -22,7 +22,8 @@ import 'package:flutter/services.dart';
 /// `.appiconset` names — `null` is the primary icon, which is the colourful one.
 enum AppIconChoice {
   colourful(null, 'Colourful'),
-  blackAndWhite('AppIconBW', 'Black and white');
+  blackAndWhite('AppIconBW', 'Black and white'),
+  sukun('AppIconSukun', 'Sukun');
 
   const AppIconChoice(this.wireName, this.label);
 
@@ -34,12 +35,11 @@ enum AppIconChoice {
   String get asset => switch (this) {
         AppIconChoice.colourful => 'assets/images/icon.png',
         AppIconChoice.blackAndWhite => 'assets/images/icon_bw.png',
+        AppIconChoice.sukun => 'assets/images/icon_sukun.png',
       };
 
-  static AppIconChoice fromWireName(String? name) =>
-      name == AppIconChoice.blackAndWhite.wireName
-          ? AppIconChoice.blackAndWhite
-          : AppIconChoice.colourful;
+  static AppIconChoice fromWireName(String? name) => AppIconChoice.values
+      .firstWhere((c) => c.wireName == name, orElse: () => AppIconChoice.colourful);
 }
 
 class AppIcon {
