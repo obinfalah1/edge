@@ -52,6 +52,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
   'fajr_alarm_cache_v1': 'prayer times cached for this phone’s location; fetched again',
   'fajr_alarm_fetched_at_ms': 'when this phone last fetched prayer times',
+  'prayer_day_cache_v1': 'every prayer time for this phone’s location, for the sky; fetched again',
   'fajr_alarm_coords_v1': 'the location this phone fetched prayer times for',
   'fajr_alarm_coords_source': 'how this phone found that location',
   'fajr_alarm_repeat_at': 'a pending repeat of this morning’s Fajr buzz; over within minutes',

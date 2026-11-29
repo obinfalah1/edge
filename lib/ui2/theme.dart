@@ -35,25 +35,25 @@ import 'package:flutter/material.dart';
 /// [P.fill] (accent as a filled surface under [P.inkOnFill]) first.
 class C {
   // primary
-  static const green = Color(0xFF22C55E);
-  static const greenD = Color(0xFF16A34A);
-  static const blue = Color(0xFF3B82F6);
-  static const purple = Color(0xFF8B5CF6);
+  static const green = Color(0xFF6FBF8E);
+  static const greenD = Color(0xFF4E9E6E);
+  static const blue = Color(0xFF7FA7D9);
+  static const purple = Color(0xFFA08BD6);
 
   // secondary
-  static const orange = Color(0xFFF97316);
-  static const red = Color(0xFFEF4444);
-  static const teal = Color(0xFF14B8A6);
-  static const yellow = Color(0xFFEAB308);
-  static const pink = Color(0xFFEC4899);
-  static const indigo = Color(0xFF6366F1);
+  static const orange = Color(0xFFE8956A);
+  static const red = Color(0xFFE07A6F);
+  static const teal = Color(0xFF6FB5AE);
+  static const yellow = Color(0xFFE6C994);
+  static const pink = Color(0xFFD98BA6);
+  static const indigo = Color(0xFF8C8FD6);
 
   /// Two light blues the ramps need and nothing else does: the light-sleep
   /// lane sits between REM and deep, and zone 1 sits below `blue`. They live
   /// here rather than inside the painters because a palette that is partly in
   /// theme.dart and partly in charts.dart is two palettes.
-  static const sky = Color(0xFF7DD3FC);
-  static const blueSoft = Color(0xFF93C5FD);
+  static const sky = Color(0xFFA9CFE6);
+  static const blueSoft = Color(0xFFA6C1E0);
 
   /// The route ramp, and only the route ramp.
   ///
@@ -107,10 +107,17 @@ class C {
 
   static const white = Color(0xFFFFFFFF);
 
+  /// Sukun's brand: champagne (the accent), its light and deep ends, sage, ivory.
+  static const champagne = Color(0xFFE6C994);
+  static const champagneLight = Color(0xFFFBEFD2);
+  static const champagneDeep = Color(0xFFB8924F);
+  static const sage = Color(0xFF9DBBA4);
+  static const ivory = Color(0xFFF3ECDF);
+
   /// Each domain owns an accent — the mental map is colour-coded, and the map
   /// is the point. Today, Sleep, Activity and Health are the four tabs; food
   /// and mind keep their accents as sections inside Activity and Health.
-  static const domHome = green;
+  static const domHome = champagne;
   static const domSleep = indigo;
   static const domHealth = blue;
   static const domFood = orange;
@@ -121,7 +128,7 @@ class C {
   /// adding it here means it ships unverified.
   static const all = <Color>[
     green, greenD, blue, purple, orange, red, teal, yellow, pink, indigo,
-    sky, blueSoft,
+    sky, blueSoft, champagne, champagneDeep, sage,
     domHome, domSleep, domHealth, domFood, domMove, domMind,
   ];
 }
@@ -135,24 +142,27 @@ class P {
 
   static P of(BuildContext c) => P(Theme.of(c).brightness == Brightness.dark);
 
-  Color get bg => dark ? const Color(0xFF0B1017) : C.n50;
-  Color get card => dark ? const Color(0xFF151C26) : C.white;
-  Color get card2 => dark ? const Color(0xFF1D2632) : C.n100;
-  Color get line => dark ? const Color(0xFF232D3B) : C.n200;
-  Color get track => dark ? const Color(0xFF232D3B) : C.n200;
+  Color get bg => dark ? const Color(0xFF061A20) : const Color(0xFFEDF0E7);
+  Color get card => dark ? const Color(0xFF17292D) : const Color(0xFFFAFBF8);
+  Color get card2 => dark ? const Color(0xFF1E2F33) : const Color(0xFFE2E6DD);
+  Color get line => dark ? const Color(0xFF27373B) : const Color(0xFFD7DCD4);
+  Color get track => dark ? const Color(0xFF27373B) : const Color(0xFFD7DCD4);
+
+  /// Sukun's glass rim: the hairline around a card, lit a little from above.
+  Color get rim => dark ? const Color(0x2EF3ECDF) : const Color(0x140E2328);
 
   /// The colour an elevated surface casts. Black in the dark theme: a navy
   /// shadow is lighter than the dark page and reads as a glow, not a shadow.
   Color get shadow => dark ? const Color(0xFF000000) : C.n900;
 
-  Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
-  Color get ink2 => dark ? const Color(0xFF94A3B8) : C.n600;
+  Color get ink => dark ? const Color(0xFFF3ECDF) : const Color(0xFF0E2328);
+  Color get ink2 => dark ? const Color(0xFFB5B5AD) : const Color(0xFF3F5052);
 
   /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
   /// (light theme) / lightest (dark theme) surface it can sit on — so it is
   /// legible on every surface, not just the one it was eyeballed against.
   /// The values it replaces measured 4.34:1 and 3.21:1 respectively.
-  Color get ink3 => dark ? const Color(0xFF7F8DA0) : const Color(0xFF627188);
+  Color get ink3 => dark ? const Color(0xFF959891) : const Color(0xFF546263);
 
   /// The ink that goes on top of a [fill]. White by construction — [fill]
   /// darkens the accent until white clears AA on it.
@@ -262,30 +272,34 @@ class P {
 class F {
   static const _f = '.SF Pro Text';
   static const _fb = ['Manrope'];
+  /// Sukun's serif (titles and numerals). Bundled as 'Sukun Serif'; falls back
+  /// to the text face where it is missing.
+  static const _sf = 'Sukun Serif';
+  static const _sfb = ['.SF Pro Text', 'Manrope'];
   static const _tab = [FontFeature.tabularFigures()];
 
   // The 7 steps.
   static const display = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
       fontSize: 34,
       height: 40 / 34,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.8);
+      fontWeight: FontWeight.w400,
+      letterSpacing: -.4);
   static const t1 = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
       fontSize: 28,
       height: 34 / 28,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.5);
+      fontWeight: FontWeight.w400,
+      letterSpacing: -.3);
   static const t2 = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
       fontSize: 22,
       height: 28 / 22,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -.4);
+      fontWeight: FontWeight.w400,
+      letterSpacing: -.2);
   static const head = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
@@ -312,29 +326,54 @@ class F {
   // Numerals — a parallel display ramp. Tabular, so a live value never jitters
   // its own layout as digits change.
   static const n48 = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
       fontSize: 48,
       height: 1,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -1.8,
-      fontFeatures: _tab);
-  static const n34 = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
-      fontSize: 34,
-      height: 1,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w300,
       letterSpacing: -1.2,
       fontFeatures: _tab);
+  static const n34 = TextStyle(
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
+      fontSize: 34,
+      height: 1,
+      fontWeight: FontWeight.w300,
+      letterSpacing: -.8,
+      fontFeatures: _tab);
   static const n24 = TextStyle(
-      fontFamily: _f,
-      fontFamilyFallback: _fb,
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
       fontSize: 24,
       height: 1,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.7,
+      fontWeight: FontWeight.w400,
+      letterSpacing: -.4,
       fontFeatures: _tab);
+  /// Sukun's hero countdown numerals (light serif).
+  static const hero = TextStyle(
+      fontFamily: _sf,
+      fontFamilyFallback: _sfb,
+      fontSize: 76,
+      height: 1,
+      fontWeight: FontWeight.w300,
+      letterSpacing: -1.5,
+      fontFeatures: _tab);
+  /// The units beside the hero numerals (h, m).
+  static const heroUnit = TextStyle(
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1,
+      fontWeight: FontWeight.w300);
+  /// Sukun's serif title (the Hijri date, card titles on the sky).
+  static const title = TextStyle(
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 17, height: 22 / 17,
+      fontWeight: FontWeight.w400);
+  /// A prayer time in the strip.
+  static const time = TextStyle(
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 16, height: 1.2,
+      fontWeight: FontWeight.w400, fontFeatures: _tab);
+  /// Small spaced capitals over a section (FAJR, LAST NIGHT).
+  static const eyebrow = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12, height: 16 / 12,
+      fontWeight: FontWeight.w600, letterSpacing: 2.2);
   static const n17 = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
@@ -503,7 +542,7 @@ ThemeData buildTheme(Brightness b) {
     brightness: b,
     scaffoldBackgroundColor: p.bg,
     colorScheme:
-        ColorScheme.fromSeed(seedColor: C.green, brightness: b, surface: p.card),
+        ColorScheme.fromSeed(seedColor: C.champagne, brightness: b, surface: p.card),
     fontFamily: '.SF Pro Text',
     fontFamilyFallback: const ['Manrope'],
     splashFactory: NoSplash.splashFactory,

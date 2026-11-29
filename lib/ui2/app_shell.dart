@@ -17,6 +17,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../l10n/app_localizations.dart';
 import 'grammar.dart';
 import 'theme.dart';
+import 'sukun/sukun_home.dart';
+import '../sky/sky_clock.dart';
+import '../sky/sky_model.dart';
 
 /// The four primary destinations, in bar order.
 enum ShellDomain {
@@ -184,7 +187,24 @@ class _AppShellState extends State<AppShell> {
       },
       child: Scaffold(
         backgroundColor: p.bg,
-        body: SafeArea(
+        body: Stack(children: [
+          // Sukun's live sky behind the whole Today tab, under the status bar
+          // too; the other tabs get Sukun's still night sky in the dark theme.
+          if (_current == ShellDomain.today)
+            Positioned.fill(
+              child: ListenableBuilder(
+                listenable: SkyClock.instance,
+                builder: (c, _) {
+                  final now = SkyClock.instance.now;
+                  return SukunSkyBackdrop(
+                      sky: SkyModel.state(now, SkyDays.on(now), dark: p.dark));
+                },
+              ),
+            )
+          else if (p.dark)
+            Positioned.fill(
+                child: SukunSkyBackdrop(sky: SkyModel.state(DateTime(2000), null, dark: true))),
+          SafeArea(
           bottom: false,
           child: Column(
             children: [
@@ -195,7 +215,19 @@ class _AppShellState extends State<AppShell> {
                     // An unvisited tab is an empty box, not a built screen — the
                     // old shell built all forty screens' worth of state on launch.
                     for (final d in ShellDomain.values)
-                      if (_built.contains(d))
+                      if (_built.contains(d) && d == ShellDomain.today)
+                        ListenableBuilder(
+                          listenable: SkyClock.instance,
+                          builder: (c, _) {
+                            final now = SkyClock.instance.now;
+                            final light = SkyModel.state(now, SkyDays.on(now), dark: p.dark).light;
+                            return Theme(
+                              data: light ? _lightTheme : _darkTheme,
+                              child: Builder(builder: (c) => widget.builder(c, d)),
+                            );
+                          },
+                        )
+                      else if (_built.contains(d))
                         widget.builder(c, d)
                       else
                         const SizedBox.shrink(),
@@ -206,11 +238,15 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
         ),
+        ]),
         bottomNavigationBar: _TabBar(current: _current, onTap: _select),
       ),
     );
   }
 }
+
+final ThemeData _lightTheme = buildTheme(Brightness.light);
+final ThemeData _darkTheme = buildTheme(Brightness.dark);
 
 class _TabBar extends StatelessWidget {
   final ShellDomain current;
@@ -223,8 +259,8 @@ class _TabBar extends StatelessWidget {
     final p = P.of(c);
     return Container(
       decoration: BoxDecoration(
-        color: p.card,
-        border: Border(top: BorderSide(color: p.line)),
+        color: p.bg,
+        border: Border(top: BorderSide(color: p.rim)),
       ),
       child: SafeArea(
         top: false,
@@ -258,7 +294,8 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final ink = on ? p.on(domain.accent) : p.ink3;
+    // Sukun has one accent: every selected tab is champagne.
+    final ink = on ? p.on(C.champagne) : p.ink3;
     final label = domain.title(c);
     return Semantics(
       selected: on,
@@ -277,7 +314,7 @@ class _Tab extends StatelessWidget {
                 vertical: S.x1,
               ),
               decoration: BoxDecoration(
-                color: on ? p.wash(domain.accent) : const Color(0x00000000),
+                color: on ? p.wash(C.champagne) : const Color(0x00000000),
                 borderRadius: R.rPill,
               ),
               child: Icon(domain.icon, size: 20, color: ink),

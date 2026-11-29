@@ -769,6 +769,9 @@ flutter:
     # Lucide glyph can't stand in for GitHub/Discord/Reddit's own logos.
     # Official simple-icons SVGs, single fill path, tinted at paint time.
     - assets/icons/
+    # Sukun sky: NASA SDO sun disc and 30 moon phases baked from NASA LROC
+    # albedo by the Sukun app's renderer (public domain imagery).
+    - assets/sky/
   # Both families are bundled, not fetched. google_fonts resolves a missing
   # family over HTTP to fonts.gstatic.com on first launch — before the user
   # has seen the consent screen, and contrary to PRIVACY.md. It also lets the

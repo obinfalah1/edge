@@ -737,7 +737,8 @@ class Surface extends StatelessWidget {
         padding: pad,
         decoration: BoxDecoration(
           color: color ?? p.card,
-          borderRadius: R.rLg,
+          borderRadius: R.rXl,
+          border: Border.all(color: p.rim, width: 0.7),
           boxShadow: p.el(elevation),
         ),
         child: child,

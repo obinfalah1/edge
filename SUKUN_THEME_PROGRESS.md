@@ -1,0 +1,23 @@
+# Sukun look for Edge — progress
+
+Branch `sukun-theme` (worktree /Users/omran/claude/edge-fajr-013), based on `fajr-v0.13`: official v0.13.0 plus the Fajr alarm.
+
+## Owner's request (2026-11-29)
+1. The main screen should match Sukun's Today screen: live sky, real sun and moon on the arc, next-prayer countdown, prayer strip and the Fajr alarm card. Edge's 3 metrics (Recovery, Strain, Sleep) take the place of Sukun's "last night" line.
+2. Every other screen gets Sukun's style: colours, type, glass and everything else.
+3. Show mockups before building anything, and build only when the owner says so.
+
+## Plan / status
+- [ ] P1: Add prayer-day cache. The same AlAdhan fetch as the Fajr alarm also stores fajr, sunrise, dhuhr, asr, maghrib, isha and the Hijri date (display only; nothing arms).
+- [ ] P2: Port the sky model from Sukun's SkyModel.swift: palette, keyframes, ink/accent guard and glow. Add moon phase from Ephemeris.
+- [ ] P3: Add assets: assets/sky/sun-disc.png and moon-00..29.png. These are baked from Sukun's MoonRenderer with the NASA albedo, all public-domain sources.
+- [ ] P4: Change the tokens in lib/ui2/theme.dart to Sukun night/day, with champagne as the accent. Serif numerals and titles need an OFL serif, which needs the owner's OK to download. Mockups use the Mac's New York font (Apple's, so it must never be bundled).
+- [ ] P5: Build the Sukun home: sky, countdown, arc, strip, Fajr card and 3 metrics.
+- [ ] P6: Make the shell match: glass tab bar and glass cards in grammar.
+- [ ] P7: Render mockups with test/_shots/real_test.dart (before set in scratchpad edge-before/) and show the owner.
+- [ ] P8: After the owner approves, run the ui2 token, contrast and sweep tests, and fix what they find.
+- [ ] P9: Build only when the owner says so: push sukun-theme to the fork and dispatch fajr-ipa.yml.
+
+## Notes
+- The ui2 tests ban raw colours and sizes outside theme.dart. New Sukun widgets must spend tokens, or live in theme.dart.
+- Apple's Liquid Glass can only be imitated in Flutter (blur plus a light rim).

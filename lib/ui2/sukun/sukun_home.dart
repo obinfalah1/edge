@@ -1,0 +1,479 @@
+// Sukun's Today, inside Edge: the live sky, the next-prayer countdown, the sun
+// and moon on their arc, the prayer strip and the Fajr alarm card. Ported from
+// the Sukun app (TodayPage.swift / SkyBackdrop.swift); the colours come from
+// lib/sky/sky_model.dart, so this file declares no pigment of its own.
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../sky/sky_model.dart';
+import '../theme.dart';
+import '../grammar.dart';
+
+/// The sky behind the whole Home tab: gradient, stars by night, and the warm
+/// glow on the side of the sky where the sun is low.
+class SukunSkyBackdrop extends StatelessWidget {
+  final SkyState sky;
+  const SukunSkyBackdrop({super.key, required this.sky});
+
+  @override
+  Widget build(BuildContext c) => CustomPaint(
+        painter: _SkyPainter(sky),
+        child: const SizedBox.expand(),
+      );
+}
+
+class _SkyPainter extends CustomPainter {
+  final SkyState sky;
+  _SkyPainter(this.sky);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final k = sky.colors;
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [k.zenith, k.middle, k.middle, k.horizon.withValues(alpha: 1)],
+            stops: const [0, 0.38, 0.62, 1],
+          ).createShader(r));
+    // Stars: fixed positions, fading out as the sky brightens.
+    final starAlpha = (1 - sky.daylight * 2.2).clamp(0.0, 1.0);
+    if (starAlpha > 0) {
+      final rnd = math.Random(7);
+      final paint = Paint();
+      for (var i = 0; i < 140; i++) {
+        final x = rnd.nextDouble() * size.width;
+        final y = rnd.nextDouble() * size.height * 0.85;
+        final s = 0.4 + rnd.nextDouble() * 1.1;
+        final a = (0.25 + rnd.nextDouble() * 0.6) * starAlpha;
+        paint.color = SkyModel.lightInk.withValues(alpha: a);
+        canvas.drawCircle(Offset(x, y), s, paint);
+      }
+    }
+    // Sunrise / sunset glow on the low sun's side (rising side on the left).
+    if (sky.horizonGlow > 0.01) {
+      final glowX = sky.glowAt < 0.5 ? size.width * 0.12 : size.width * 0.88;
+      final center = Offset(glowX, size.height * 0.52);
+      final g = Paint()
+        ..shader = RadialGradient(colors: [
+          k.horizon.withValues(alpha: 0.55 * sky.horizonGlow),
+          k.horizon.withValues(alpha: 0),
+        ]).createShader(Rect.fromCircle(center: center, radius: size.width * 0.75));
+      canvas.drawRect(r, g);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkyPainter o) => o.sky != sky;
+}
+
+/// Where a body sits on the soft arch: f = 0 rising side (left) … 1 setting side.
+class _ArcGeometry {
+  final Size size;
+  _ArcGeometry(this.size);
+  double get horizonY => size.height * 0.76;
+  double get inset => math.min(44, size.width * 0.16);
+  double get height => (horizonY - 22) * 0.86;
+  Offset point(double f) => Offset(
+      inset + (size.width - 2 * inset) * f,
+      horizonY - height * math.pow(math.sin(math.pi * f.clamp(0.0, 1.0)), 0.8));
+}
+
+/// The countdown to the next prayer, Sukun's hero.
+class SukunCountdown extends StatelessWidget {
+  final SkyState sky;
+  final String prayer;
+  final DateTime at;
+  final DateTime now;
+  const SukunCountdown(
+      {super.key, required this.sky, required this.prayer, required this.at, required this.now});
+
+  @override
+  Widget build(BuildContext c) {
+    final left = at.difference(now);
+    final h = left.inHours, m = left.inMinutes % 60;
+    final ink = sky.ink;
+    Widget unit(String s) => Padding(
+        padding: const EdgeInsets.only(left: 2, right: S.x2),
+        child: Text(s, style: F.heroUnit.copyWith(color: ink.withValues(alpha: 0.6))));
+    return Semantics(
+      label: '$prayer in $h hours $m minutes',
+      child: ExcludeSemantics(
+        child: Column(children: [
+          Text(prayer.toUpperCase(), style: F.eyebrow.copyWith(color: sky.accent)),
+          const SizedBox(height: S.x3),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              if (h > 0) ...[
+                Text('$h', style: F.hero.copyWith(color: ink)),
+                unit('h'),
+              ],
+              Text(h > 0 ? m.toString().padLeft(2, '0') : '$m',
+                  style: F.hero.copyWith(color: ink)),
+              unit('m'),
+            ],
+          ),
+          const SizedBox(height: S.x3),
+          Text('at ${TimeOfDay.fromDateTime(at).format(c)}',
+              style: F.head.copyWith(color: ink.withValues(alpha: 0.72), fontWeight: FontWeight.w400)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The sun (by day) or the moon (by night) on the arch, each with a fading
+/// trail behind it and a few dots ahead. No line across the sky.
+class SukunSkyArc extends StatelessWidget {
+  final SkyState sky;
+  final DateTime now;
+  const SukunSkyArc({super.key, required this.sky, required this.now});
+
+  @override
+  Widget build(BuildContext c) {
+    return ExcludeSemantics(
+      child: LayoutBuilder(builder: (c, box) {
+        final size = Size(box.maxWidth, box.maxHeight);
+        final g = _ArcGeometry(size);
+        final f = sky.arcProgress;
+        final pos = g.point(f);
+        final bodySize = 30.0;
+        final Widget body;
+        if (sky.isNight) {
+          // Moon lit on the side facing the sun (below the horizon on the
+          // setting side in the evening, the rising side before dawn).
+          final sunBelow = Offset(f < 0.5 ? size.width + 60 : -60, g.horizonY + 90);
+          final a = math.atan2(sunBelow.dy - pos.dy, sunBelow.dx - pos.dx);
+          final phase = SkyModel.moonPhase(now);
+          final waxing = phase < 0.5;
+          body = _Halo(
+            color: SkyModel.lightInk,
+            strength: 0.25 + 0.5 * (1 - (phase - 0.5).abs() * 2),
+            size: bodySize,
+            child: Transform.rotate(
+              angle: a - (waxing ? 0 : math.pi),
+              child: Image.asset(
+                  'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
+            ),
+          );
+        } else {
+          final low = sky.horizonGlow > 0.3;
+          body = _Halo(
+            color: low ? C.orange : C.champagne,
+            strength: 0.7,
+            size: bodySize,
+            child: Image.asset('assets/sky/sun-disc.png',
+                width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
+          );
+        }
+        final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: CustomPaint(painter: _ArcPainter(g, f, sky.ink, tone))),
+          // Only what is above the horizon shows.
+          Positioned.fill(
+            child: ClipRect(
+              clipper: _AboveHorizon(g.horizonY + 2),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned(
+                  left: pos.dx - bodySize * 2,
+                  top: pos.dy - bodySize * 2,
+                  width: bodySize * 4,
+                  height: bodySize * 4,
+                  child: Center(child: body),
+                ),
+              ]),
+            ),
+          ),
+        ]);
+      }),
+    );
+  }
+}
+
+class _AboveHorizon extends CustomClipper<Rect> {
+  final double y;
+  _AboveHorizon(this.y);
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-200, -400, size.width + 200, y);
+  @override
+  bool shouldReclip(_AboveHorizon o) => o.y != y;
+}
+
+/// A soft corona or moonlight halo around a body.
+class _Halo extends StatelessWidget {
+  final Color color;
+  final double strength, size;
+  final Widget child;
+  const _Halo({required this.color, required this.strength, required this.size, required this.child});
+
+  @override
+  Widget build(BuildContext c) => Stack(alignment: Alignment.center, children: [
+        Container(
+          width: size * 4,
+          height: size * 4,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: [
+              color.withValues(alpha: 0.42 * strength),
+              color.withValues(alpha: 0.14 * strength),
+              color.withValues(alpha: 0),
+            ], stops: const [0.18, 0.4, 1]),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.6 * strength), blurRadius: size * 0.3),
+          ]),
+          child: child,
+        ),
+      ]);
+}
+
+class _ArcPainter extends CustomPainter {
+  final _ArcGeometry g;
+  final double f;
+  final Color ink, tone;
+  _ArcPainter(this.g, this.f, this.ink, this.tone);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The horizon: a hairline that fades out at both ends.
+    final hr = Rect.fromLTWH(0, g.horizonY, size.width, 0.8);
+    canvas.drawRect(
+        hr,
+        Paint()
+          ..shader = LinearGradient(colors: [
+            ink.withValues(alpha: 0),
+            ink.withValues(alpha: 0.3),
+            ink.withValues(alpha: 0),
+          ]).createShader(hr));
+    // Trail behind the body: 24 short segments, brighter toward the body.
+    for (var i = 0; i < 24; i++) {
+      final t0 = f - 0.42 * (24 - i) / 24, t1 = f - 0.42 * (23 - i) / 24;
+      if (t1 <= 0) continue;
+      final path = Path();
+      const n = 8;
+      for (var k = 0; k <= n; k++) {
+        final p = g.point(math.max(0, t0) + (t1 - math.max(0, t0)) * k / n);
+        k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..strokeCap = StrokeCap.round
+            ..color = tone.withValues(alpha: 0.8 * math.pow((i + 1) / 24, 2).toDouble()));
+    }
+    // A few fading dots ahead of it.
+    for (var i = 1; i < 7; i++) {
+      final t = f + 0.035 * i;
+      if (t >= 1) break;
+      canvas.drawCircle(g.point(t), 1.1,
+          Paint()..color = ink.withValues(alpha: 0.3 * math.pow(1 - i / 7, 1.8).toDouble()));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter o) => o.f != f || o.ink != ink || o.tone != tone;
+}
+
+/// The five prayers with their times; the next one is marked.
+class SukunPrayerStrip extends StatelessWidget {
+  final SkyState sky;
+  final PrayerDay day;
+  final String? next;
+  const SukunPrayerStrip({super.key, required this.sky, required this.day, this.next});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    return Row(children: [
+      for (final (name, t) in day.prayers)
+        Expanded(
+          child: Semantics(
+            label: '$name ${TimeOfDay.fromDateTime(t).format(c)}${name == next ? ', next' : ''}',
+            child: ExcludeSemantics(
+              child: Column(children: [
+                Container(
+                  width: name == next ? 7 : 4,
+                  height: name == next ? 7 : 4,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: name == next ? sky.accent : ink.withValues(alpha: 0.3),
+                  ),
+                ),
+                const SizedBox(height: S.x3),
+                Text(name,
+                    style: F.body.copyWith(
+                        color: name == next ? sky.accent : ink.withValues(alpha: 0.75),
+                        fontWeight: name == next ? FontWeight.w600 : FontWeight.w400)),
+                const SizedBox(height: S.x1),
+                Text(_hm(t),
+                    style: F.time.copyWith(
+                        color: name == next ? ink : ink.withValues(alpha: 0.75))),
+              ]),
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  static String _hm(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+/// A glass panel on the sky: a faint fill of the sky's ink and a lit rim.
+class SukunGlass extends StatelessWidget {
+  final SkyState sky;
+  final Widget child;
+  final EdgeInsets pad;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
+  const SukunGlass(
+      {super.key, required this.sky, required this.child, this.pad = const EdgeInsets.all(S.x4), this.onTap, this.semanticLabel});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: semanticLabel,
+      child: Container(
+        width: double.infinity,
+        padding: pad,
+        decoration: BoxDecoration(
+          borderRadius: R.rXl,
+          color: ink.withValues(alpha: sky.light ? 0.05 : 0.07),
+          border: Border.all(color: ink.withValues(alpha: sky.light ? 0.10 : 0.14), width: 0.7),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              (sky.light ? C.white : SkyModel.lightInk).withValues(alpha: sky.light ? 0.35 : 0.06),
+              (sky.light ? C.white : SkyModel.lightInk).withValues(alpha: sky.light ? 0.12 : 0.02),
+            ],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The Fajr alarm card: what the band will do, and whether it has it.
+class SukunFajrCard extends StatelessWidget {
+  final SkyState sky;
+  final bool enabled;
+  final DateTime? at;
+  final bool onBand;
+  final DateTime now;
+  final VoidCallback? onTap;
+  const SukunFajrCard(
+      {super.key,
+      required this.sky,
+      required this.enabled,
+      required this.at,
+      required this.onBand,
+      required this.now,
+      this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    final when = at;
+    final tomorrow = when != null &&
+        DateTime(when.year, when.month, when.day)
+                .difference(DateTime(now.year, now.month, now.day))
+                .inDays ==
+            1;
+    final status = !enabled
+        ? 'Off'
+        : (onBand ? 'On your band' : 'Not on the band yet');
+    return SukunGlass(
+      sky: sky,
+      onTap: onTap,
+      semanticLabel: 'Fajr alarm, $status${when == null ? '' : ', ${TimeOfDay.fromDateTime(when).format(c)}'}',
+      child: ExcludeSemantics(
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: 0.08)),
+            child: Icon(Icons.alarm_rounded, size: 22, color: ink.withValues(alpha: 0.9)),
+          ),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Fajr alarm', style: F.t2.copyWith(color: ink)),
+              const SizedBox(height: 2),
+              Row(children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: enabled && onBand ? C.sage : (enabled ? C.champagne : ink.withValues(alpha: 0.35))),
+                ),
+                const SizedBox(width: S.x2),
+                Flexible(child: Text(status, style: F.body.copyWith(color: ink.withValues(alpha: 0.8)))),
+              ]),
+            ]),
+          ),
+          if (enabled && when != null)
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text(SukunPrayerStrip._hm(when), style: F.n34.copyWith(color: ink)),
+                const SizedBox(width: 3),
+                Text(when.hour < 12 ? 'AM' : 'PM', style: F.cap.copyWith(color: ink.withValues(alpha: 0.7))),
+              ]),
+              Text(tomorrow ? 'Tomorrow' : 'Today', style: F.cap.copyWith(color: ink.withValues(alpha: 0.75))),
+            ]),
+          const SizedBox(width: S.x2),
+          Icon(Icons.chevron_right_rounded, size: 20, color: ink.withValues(alpha: 0.5)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Sukun's header on the sky: the date and the Hijri date, with Edge's
+/// battery line and profile avatar on the right.
+class SukunHeader extends StatelessWidget {
+  final SkyState sky;
+  final DateTime now;
+  final String? hijri;
+  final Widget? trailing;
+  final Widget? battery;
+  const SukunHeader({super.key, required this.sky, required this.now, this.hijri, this.trailing, this.battery});
+
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
+              style: F.head.copyWith(color: ink.withValues(alpha: 0.85), fontWeight: FontWeight.w400)),
+          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent)),
+          if (battery != null) ...[const SizedBox(height: S.x1), battery!],
+        ]),
+      ),
+      if (trailing != null) trailing!,
+    ]);
+  }
+}

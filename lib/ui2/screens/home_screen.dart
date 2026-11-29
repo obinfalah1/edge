@@ -68,12 +68,15 @@ import '../../sync/background_sync.dart' show syncPairedSensors;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/day_strain.dart' show DayStrainDetail;
 import '../profile/alarm.dart'
-    show AlarmArmState, alarmArmOf, alarmDoor, alarmGlanceCard;
+    show AlarmArmState, AlarmScreen, alarmArmOf, alarmDoor, alarmGlanceCard;
 import '../profile/devices.dart' show RePair, formatDayTime;
 import '../profile/profile.dart';
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHomeWearableRows;
 import '../ui2.dart';
+import '../sukun/sukun_home.dart';
+import '../../sky/sky_clock.dart';
+import '../../sky/sky_model.dart';
 import '../guides/help_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
 import 'coach.dart';
@@ -2367,6 +2370,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
   /// Morning / afternoon / evening / night. One split at 18:00 greeted 00:30
   /// and 15:40 alike with "Good morning" beside a sun.
+  // Sukun's header replaced the greeting; kept for the gallery cases.
+  // ignore: unused_element
   ({String word, IconData icon, Color color}) _greeting(int h, AppLocalizations? l) {
     if (h < 5) {
       return (word: l?.homeGreetingStillUp ?? 'Still up', icon: LucideIcons.moon, color: C.indigo);
@@ -2380,16 +2385,63 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     return (word: l?.homeGreetingEvening ?? 'Good evening', icon: LucideIcons.moon, color: C.indigo);
   }
 
+  /// Sukun's Today at the top of Home. Rebuilds itself on the sky clock.
+  Widget _sukunHero(BuildContext c) => ListenableBuilder(
+        listenable: SkyClock.instance,
+        builder: (c, _) {
+          final now = SkyClock.instance.now;
+          final day = SkyDays.on(now);
+          final sky = SkyModel.state(now, day,
+              dark: Theme.of(c).brightness == Brightness.dark);
+          final next = SkyDays.nextPrayer(now);
+          final app = context.watch<AppState>();
+          final fajrAt = app.fajrAlarmNext;
+          final armed = app.alarmEpoch;
+          final onBand = fajrAt != null &&
+              armed != null &&
+              (armed - fajrAt.millisecondsSinceEpoch ~/ 1000).abs() < 60 &&
+              app.alarmConfirmed;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: S.x3),
+            SukunHeader(
+              sky: sky,
+              now: now,
+              hijri: day?.hijriText,
+              battery: batteryLine(c),
+              trailing: const ProfileAvatar(accent: C.domHome),
+            ),
+            const SizedBox(height: S.x10),
+            if (next != null)
+              SukunCountdown(sky: sky, prayer: next.$1, at: next.$2, now: now)
+            else
+              Text('Prayer times appear once the Fajr alarm has fetched them',
+                  textAlign: TextAlign.center,
+                  style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
+            SizedBox(height: 230, child: SukunSkyArc(sky: sky, now: now)),
+            if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
+            const SizedBox(height: S.x8),
+            SukunFajrCard(
+              sky: sky,
+              enabled: app.fajrAlarm.enabled,
+              at: fajrAt,
+              onBand: onBand,
+              now: now,
+              onTap: () => go(c, const AlarmScreen()),
+            ),
+            const SizedBox(height: S.x4),
+          ]);
+        },
+      );
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final d = _d;
-    final g = _greeting(widget.hour ?? DateTime.now().hour, l);
 
     if (d == null) {
       return _refreshable(ListView(padding: pad, children: [
-        const SizedBox(height: S.x8),
+        _sukunHero(c),
         // No day on screen ⇒ no `todayId`, so this renders the dated form.
         // Shown here TOO: a first run, a failed read and a sync in flight are
         // exactly when "how far are we?" is worth answering, and the header
@@ -2512,47 +2564,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // state on a morning whose own bundle has not derived yet, which is
       // exactly the morning you would most want to be told.
       ...?_bodyWatch(c, d, todayLabel(widget.now)),
-      // ── greeting ──
-      Padding(
-        padding: const EdgeInsets.only(top: S.x3, bottom: S.x5),
-        child: Row(children: [
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(
-                    d.name == null || d.name!.isEmpty
-                        ? g.word
-                        : '${g.word}, ${d.name}',
-                    style: F.t2.copyWith(color: p.ink),
-                  ),
-                ),
-                const SizedBox(width: S.x2),
-                Icon(g.icon, size: 17, color: p.on(g.color)),
-              ]),
-              const SizedBox(height: 2),
-              Text(prettyDay(d.dayId, l), style: F.cap.copyWith(color: p.ink3)),
-              // How far the band's data reaches, always — the question "am I
-              // looking at today, or at last night?" used to be answerable
-              // only by opening Profile > Devices.
-              syncedThroughLine(c, d.dayId, l),
-              // Its own line, not squeezed into the sync line's row: at
-              // accessibility text sizes that row has no slack left, and
-              // `Expanded` would only shrink the sync text into extra wrapped
-              // lines to make room rather than ever actually overflow.
-              if (batteryLine(c) case final battery?) ...[
-                const SizedBox(height: 2),
-                battery,
-              ],
-            ]),
-          ),
-          const SizedBox(width: S.x3),
-          // The coach moved to its own chip under the plan, and Profile is the
-          // same avatar every tab carries.
-          const ProfileAvatar(accent: C.domHome),
-        ]),
-      ),
+      // ── Sukun's Today: sky, countdown, sun and moon, prayers, Fajr ──
+      _sukunHero(c),
 
       if (bare) ...[
         const DetectedActivitiesCard(),

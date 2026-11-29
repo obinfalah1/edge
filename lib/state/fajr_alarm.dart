@@ -41,6 +41,9 @@ const String _kLong = 'fajr_alarm_long_buzz';
 const String _kRepeatAt = 'fajr_alarm_repeat_at';
 const String _kRepeatN = 'fajr_alarm_repeat_n';
 const String _kCache = 'fajr_alarm_cache_v1';
+/// Every prayer time of each cached day (display only: the sky and the prayer
+/// strip on the home screen). Filled by the same fetch as the Fajr cache.
+const String _kDayCache = 'prayer_day_cache_v1';
 const String _kCoords = 'fajr_alarm_coords_v1';
 const String _kFetchedAt = 'fajr_alarm_fetched_at_ms';
 const String _kSource = 'fajr_alarm_coords_source';
@@ -323,6 +326,7 @@ class FajrTimes {
         useGps: useGps, askPermission: askPermission);
     final http.Client cl = client ?? http.Client();
     final fresh = <String, int>{};
+    final freshDays = <String, Map<String, int>>{};
     try {
       for (final month in [
         DateTime(at.year, at.month),
@@ -339,6 +343,7 @@ class FajrTimes {
           final res = await cl.get(uri).timeout(timeout);
           if (res.statusCode != 200) continue;
           fresh.addAll(parseCalendar(res.body));
+          freshDays.addAll(parseDays(res.body));
         } catch (_) {
           // One month failing is not fatal; the other may still land.
         }
@@ -353,11 +358,66 @@ class FajrTimes {
     final keepFrom = dayKey(DateTime(at.year, at.month, at.day - 2));
     merged.removeWhere((k, _) => k.compareTo(keepFrom) < 0);
     await prefs.setString(_kCache, jsonEncode(merged));
+    final days = {...readDays(prefs), ...freshDays}
+      ..removeWhere((k, _) => k.compareTo(keepFrom) < 0);
+    await prefs.setString(_kDayCache, jsonEncode(days));
     await prefs.setInt(_kFetchedAt, at.millisecondsSinceEpoch);
     await prefs.setString(
         _kCoords, '${c.lat.toStringAsFixed(4)},${c.lon.toStringAsFixed(4)}');
     await prefs.setString(_kSource, c.source);
     return true;
+  }
+
+  /// Every cached day: `yyyy-MM-dd` → {fajr, sunrise, dhuhr, asr, maghrib,
+  /// isha: unix seconds; hd, hm, hy: Hijri day, month number, year}.
+  static Map<String, Map<String, int>> readDays(SharedPreferences prefs) {
+    final raw = prefs.getString(_kDayCache);
+    if (raw == null) return {};
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in m.entries)
+          e.key: {
+            for (final f in (e.value as Map<String, dynamic>).entries)
+              f.key: (f.value as num).toInt()
+          }
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static const _dayFields = {
+    'fajr': 'Fajr', 'sunrise': 'Sunrise', 'dhuhr': 'Dhuhr',
+    'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha',
+  };
+
+  /// All six times (and the Hijri date) per day from an AlAdhan calendar body.
+  /// A day missing any time is skipped.
+  static Map<String, Map<String, int>> parseDays(String body) {
+    final out = <String, Map<String, int>>{};
+    final decoded = jsonDecode(body);
+    if (decoded is! Map || decoded['data'] is! List) return out;
+    for (final day in decoded['data'] as List) {
+      try {
+        final t = <String, int>{};
+        for (final e in _dayFields.entries) {
+          final raw = (day['timings'][e.value] as String).split(' ').first;
+          t[e.key] = DateTime.parse(raw).millisecondsSinceEpoch ~/ 1000;
+        }
+        final h = day['date']['hijri'];
+        if (h is Map) {
+          t['hd'] = int.parse('${h['day']}');
+          t['hm'] = (h['month']['number'] as num).toInt();
+          t['hy'] = int.parse('${h['year']}');
+        }
+        final g = (day['date']['gregorian']['date'] as String).split('-');
+        out['${g[2]}-${g[1]}-${g[0]}'] = t;
+      } catch (_) {
+        continue;
+      }
+    }
+    return out;
   }
 
   /// Parse an AlAdhan `/v1/calendar` body (with `iso8601=true`) into
