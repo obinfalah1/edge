@@ -17,6 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../l10n/app_localizations.dart';
 import 'grammar.dart';
 import 'theme.dart';
+import 'observatory.dart';
 import 'sukun/sukun_home.dart';
 import '../sky/sky_clock.dart';
 import '../sky/sky_model.dart';
@@ -25,8 +26,8 @@ import '../sky/sky_model.dart';
 enum ShellDomain {
   today('Today', LucideIcons.house, C.domHome),
   sleep('Sleep', LucideIcons.moon, C.domSleep),
-  activity('Activity', LucideIcons.dumbbell, C.domMove),
-  health('Health', LucideIcons.heartPulse, C.domHealth);
+  activity('Activity', LucideIcons.activity, C.domMove),
+  health('Health', LucideIcons.heart, C.domHealth);
 
   const ShellDomain(this.label, this.icon, this.accent);
 
@@ -187,6 +188,7 @@ class _AppShellState extends State<AppShell> {
       },
       child: Scaffold(
         backgroundColor: p.bg,
+        extendBody: true,
         body: Stack(children: [
           // Sukun's live sky behind the whole Today tab, under the status bar
           // too; the other tabs get Sukun's still night sky in the dark theme.
@@ -201,11 +203,14 @@ class _AppShellState extends State<AppShell> {
                 },
               ),
             )
-          else if (p.dark)
+          else
+            // Observatory: each tab is lit by the part of the sky it is about.
             Positioned.fill(
-                child: SukunSkyBackdrop(sky: SkyModel.state(DateTime(2000), null, dark: true))),
+                child: ObsBackdrop(
+                    accent: _current.accent,
+                    accent2: _current == ShellDomain.sleep ? C.indigo : null,
+                    seed: _current.index + 3)),
           SafeArea(
-          bottom: false,
           child: Column(
             children: [
               Expanded(
@@ -257,26 +262,29 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return Container(
-      decoration: BoxDecoration(
-        color: p.bg,
-        border: Border(top: BorderSide(color: p.rim)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final d in ShellDomain.values)
-                Expanded(
-                  child: _Tab(
-                    domain: d,
-                    on: d == current,
-                    onTap: () => onTap(d),
+    // Observatory: a floating glass capsule over the page.
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: S.x2),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, 0),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: O.glass(p.dark, radius: R.rPill, strong: true),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final d in ShellDomain.values)
+                  Expanded(
+                    child: _Tab(
+                      domain: d,
+                      on: d == current,
+                      onTap: () => onTap(d),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -295,38 +303,29 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     // Sukun has one accent: every selected tab is champagne.
-    final ink = on ? p.on(C.champagne) : p.ink3;
+    final ink = on ? p.on(C.champagne) : p.ink2;
     final label = domain.title(c);
     return Semantics(
       selected: on,
       child: Pressable(
         onTap: onTap,
         semanticLabel: label,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: AnimatedContainer(
+          duration: motion(c, Motion.base),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          decoration: BoxDecoration(
+            color: on ? p.wash(p.ink, strength: .7) : O.clear,
+            borderRadius: R.rPill,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-            AnimatedContainer(
-              duration: motion(c, Motion.base),
-              padding: EdgeInsets.symmetric(
-                horizontal: on ? S.x3 : 0,
-                vertical: S.x1,
-              ),
-              decoration: BoxDecoration(
-                color: on ? p.wash(C.champagne) : const Color(0x00000000),
-                borderRadius: R.rPill,
-              ),
-              child: Icon(domain.icon, size: 20, color: ink),
-            ),
+              Icon(domain.icon, size: 20, color: ink),
               const SizedBox(height: 3),
               Text(
                 label,
                 textAlign: TextAlign.center,
-              style: F.over.copyWith(
-                color: ink,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ),
+                style: FO.tab.copyWith(color: ink),
               ),
             ],
           ),

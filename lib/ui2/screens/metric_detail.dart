@@ -2026,11 +2026,11 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
 /// in one function is the reason the back affordance is in the same place on
 /// all of them.
 Widget detailScaffold(BuildContext c, String title, List<Widget> body,
-    {String sub = '', Widget? trailing}) {
+    {String sub = '', Widget? trailing, Color accent = C.champagne, Color? accent2}) {
   final p = P.of(c);
   return Scaffold(
     backgroundColor: p.bg,
-    body: SafeArea(
+    body: ObsPage(accent: accent, accent2: accent2, child: SafeArea(
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -2045,7 +2045,7 @@ Widget detailScaffold(BuildContext c, String title, List<Widget> body,
               children: body),
         ),
       ]),
-    ),
+    )),
   );
 }
 

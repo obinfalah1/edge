@@ -219,7 +219,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
     // A day the person stepped back to IS named: the number below is that
     // day's, not a held-over stand-in for today.
     return detailScaffold(c, l?.readinessDetailTitle ?? 'Recovery',
-        sub: d.day == null ? '' : prettyDay(d.day, l), [
+        sub: d.day == null ? '' : prettyDay(d.day, l), accent: C.green, accent2: C.teal, [
       if (_loading && _d == null) ...[
         const SizedBox(height: S.x8),
         const Center(child: CircularProgressIndicator()),

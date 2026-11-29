@@ -735,12 +735,15 @@ class Surface extends StatelessWidget {
       child: GuideUnitMark(component: c, child: Container(
         width: double.infinity,
         padding: pad,
-        decoration: BoxDecoration(
-          color: color ?? p.card,
-          borderRadius: R.rXl,
-          border: Border.all(color: p.rim, width: 0.7),
-          boxShadow: p.el(elevation),
-        ),
+        // Observatory glass; an explicit [color] keeps a solid panel.
+        decoration: color != null
+            ? BoxDecoration(
+                color: color,
+                borderRadius: R.rXl,
+                border: Border.all(color: p.rim, width: 0.7),
+                boxShadow: p.el(elevation),
+              )
+            : O.glass(p.dark),
         child: child,
       )),
     );
@@ -802,7 +805,7 @@ class Section extends StatelessWidget {
               Flexible(
                 child: Text(
                   title,
-                  style: F.head.copyWith(color: p.ink),
+                  style: FO.section.copyWith(color: p.ink),
                   maxLines: wrapTitle ? null : 2,
                   overflow: wrapTitle
                       ? TextOverflow.visible
@@ -818,8 +821,8 @@ class Section extends StatelessWidget {
                       child: Text(
                         action!,
                         style: F.cap.copyWith(
-                          color: p.on(C.blue),
-                          fontWeight: FontWeight.w600,
+                          color: p.on(C.champagne),
+                          fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -2554,18 +2557,22 @@ class _SubTabsState extends State<SubTabs> {
                           // the active pill and the empty ground of a live one, and
                           // `ink3` is solved for 4.5:1 ON `card2` (see theme.dart), so
                           // this cue costs no contrast the way dimming would.
+                  // Observatory: the selected chip is lit in the page's accent
+                  // with ink-dark text; the others are glass.
                   color: off
                       ? p.card2
                       : on
-                          ? p.wash(color)
-                          : const Color(0x00000000),
+                          ? (p.dark ? color : p.fill(color))
+                          : p.wash(p.ink, strength: .35),
+                  border: on || off ? null : Border.all(color: p.rim),
+                  boxShadow: on && p.dark ? O.glow(color, a: .4, r: 12) : null,
                   borderRadius: R.rPill,
                 ),
                 child: Text(
                   items[i],
                   style: F.cap.copyWith(
-                    color: on ? p.on(color) : p.ink3,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                    color: on ? (p.dark ? O.ink0 : p.inkOnFill) : p.ink2,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
                       ),
@@ -2597,7 +2604,7 @@ class ScreenTitle extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: F.t1.copyWith(color: p.ink),
+              style: FO.page.copyWith(color: p.ink),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2682,8 +2689,9 @@ class BigButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: soft ? p.wash(color) : p.fill(color),
-          borderRadius: R.rMd,
-          boxShadow: soft ? null : p.el(2),
+          borderRadius: R.rPill,
+          border: soft ? Border.all(color: color.withValues(alpha: .35)) : null,
+          boxShadow: soft ? null : O.glow(color, a: .35, r: 20),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -3294,22 +3302,29 @@ class NavBar extends StatelessWidget {
           Pressable(
             onTap: onBack ?? () => Navigator.maybePop(c),
             semanticLabel: AppLocalizations.of(c)?.supplementNavBack ?? 'Back',
-            child: Icon(LucideIcons.chevronLeft, size: 24, color: p.ink),
+            child: Container(
+              width: S.x10,
+              height: S.x10,
+              decoration: O.glass(p.dark, radius: R.rPill, strong: true),
+              child: Icon(LucideIcons.chevronLeft, size: 18, color: p.ink),
+            ),
           ),
+          const SizedBox(width: S.x3),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: F.head.copyWith(color: p.ink),
+                  style: FO.pushed.copyWith(color: p.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (sub.isNotEmpty)
                   Text(
                     sub,
-                    style: F.over.copyWith(color: p.ink3),
+                    style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

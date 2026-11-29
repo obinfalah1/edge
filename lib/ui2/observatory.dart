@@ -1,0 +1,227 @@
+// Observatory: the shared pieces of the redesign drawn in FigCraft
+// (~/claude/edge-sukun-figcraft). A page backdrop lit by its own accent, the
+// frosted glass panel, the glowing progress ring and the gold/ember actions.
+// Every pigment, size and radius is spent from theme.dart (O, FO, P, C).
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'grammar.dart';
+import 'theme.dart';
+
+/// The page sky: deep ink with an aurora of [accent] (and optionally
+/// [accent2]) over the top, and a scatter of stars. Dark theme only; the light
+/// theme gets a warm paper gradient.
+class ObsBackdrop extends StatelessWidget {
+  final Color accent;
+  final Color? accent2;
+  final double strength;
+  final int seed;
+  const ObsBackdrop({super.key, required this.accent, this.accent2, this.strength = 1, this.seed = 5});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _AuroraPainter(accent, accent2, p.dark, strength, seed),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class _AuroraPainter extends CustomPainter {
+  final Color a;
+  final Color? a2;
+  final bool dark;
+  final double k;
+  final int seed;
+  _AuroraPainter(this.a, this.a2, this.dark, this.k, this.seed);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: O.pageGradient(a, dark),
+            stops: const [0, .5, 1],
+          ).createShader(r));
+    final top = math.min(size.height, 560.0);
+    void blob(Offset c, double rx, double ry, Color col, double alpha) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.scale(1, ry / rx);
+      canvas.translate(-c.dx, -c.dy);
+      canvas.drawCircle(
+          c,
+          rx,
+          Paint()
+            ..shader = RadialGradient(colors: [col.withValues(alpha: alpha), col.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: c, radius: rx)));
+      canvas.restore();
+    }
+
+    final alpha = (dark ? .38 : .16) * k;
+    blob(Offset(size.width * .36, top * -.02), size.width * .78, top * .52, a, alpha);
+    if (a2 != null) blob(Offset(size.width * .92, top * .08), size.width * .46, top * .36, a2!, alpha * .7);
+    if (!dark) return;
+    final rnd = math.Random(seed);
+    final pt = Paint();
+    for (var i = 0; i < 60; i++) {
+      final x = rnd.nextDouble() * size.width;
+      final y = rnd.nextDouble() * math.min(size.height, 900) * .9;
+      final s = [0.5, 0.5, 0.5, 0.75, 0.75, 1.0, 1.25][rnd.nextInt(7)];
+      pt.color = O.star.withValues(alpha: (.25 + rnd.nextDouble() * .6) * (1 - .6 * rnd.nextDouble()));
+      canvas.drawCircle(Offset(x, y), s, pt);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AuroraPainter o) => o.a != a || o.a2 != a2 || o.dark != dark || o.k != k;
+}
+
+/// A page that sits on its own aurora (pushed screens: Alarm, Settings,
+/// Recovery, Your day). Tabs get theirs from the shell.
+class ObsPage extends StatelessWidget {
+  final Color accent;
+  final Color? accent2;
+  final Widget child;
+  const ObsPage({super.key, required this.accent, this.accent2, required this.child});
+
+  @override
+  Widget build(BuildContext c) => Stack(children: [
+        Positioned.fill(child: ObsBackdrop(accent: accent, accent2: accent2)),
+        child,
+      ]);
+}
+
+/// A frosted glass panel.
+class Glass extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets pad;
+  final Color? tint;
+  final BorderRadius radius;
+  final bool strong;
+  const Glass({super.key, required this.child, this.pad = const EdgeInsets.all(S.x4), this.tint,
+      this.radius = R.rXl, this.strong = false});
+
+  @override
+  Widget build(BuildContext c) => Container(
+        padding: pad,
+        decoration: O.glass(P.of(c).dark, tint: tint, radius: radius, strong: strong),
+        child: child,
+      );
+}
+
+/// A ring that glows: the Recovery / Strain / Sleep stones.
+class GlowRing extends StatelessWidget {
+  final double value; // 0..1, or null-ish negative for "learning"
+  final Color color;
+  final double size;
+  final double thick;
+  final Widget? child;
+  const GlowRing({super.key, required this.value, required this.color, this.size = 46, this.thick = .12, this.child});
+
+  @override
+  Widget build(BuildContext c) => SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _GlowRingPainter(value.clamp(0, 1).toDouble(), color, thick, P.of(c).dark ? O.star : P.of(c).ink),
+          child: Center(child: child),
+        ),
+      );
+}
+
+class _GlowRingPainter extends CustomPainter {
+  final double v, thick;
+  final Color c, trackInk;
+  _GlowRingPainter(this.v, this.c, this.thick, this.trackInk);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width * thick;
+    final rect = (Offset.zero & s).deflate(w / 2);
+    canvas.drawArc(rect, 0, math.pi * 2, false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = trackInk.withValues(alpha: .10));
+    if (v <= 0) return;
+    final sweep = math.pi * 2 * v;
+    canvas.drawArc(rect, -math.pi / 2, sweep, false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round
+          ..color = c.withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    canvas.drawArc(rect, -math.pi / 2, sweep, false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round..color = c);
+  }
+
+  @override
+  bool shouldRepaint(_GlowRingPainter o) => o.v != v || o.c != c;
+}
+
+/// Spaced capitals over a hero (FAJR IN, TOTAL SLEEP).
+class Eyebrow extends StatelessWidget {
+  final String text;
+  final Color color;
+  final TextAlign align;
+  const Eyebrow(this.text, this.color, {super.key, this.align = TextAlign.start});
+  @override
+  Widget build(BuildContext c) => Text(text.toUpperCase(),
+      textAlign: align, style: F.eyebrow.copyWith(color: P.of(c).on(color), fontWeight: FontWeight.w700));
+}
+
+/// The pill-shaped primary action: gold by default, ember for the alarm.
+class GoldButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool ember;
+  const GoldButton(this.label, {super.key, this.icon, this.onTap, this.ember = false});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = ember ? O.onEmber : O.onGold;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x3),
+        decoration: BoxDecoration(
+          gradient: ember ? O.emberFill : O.gold,
+          borderRadius: R.rPill,
+          boxShadow: O.glow(ember ? O.ember : C.champagne, a: .4, r: 24),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 18, color: ink), const SizedBox(width: S.x2)],
+          Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: F.head.copyWith(color: ink, fontWeight: FontWeight.w800),
+                  maxLines: 2)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A [Scaffold] whose body sits on an Observatory aurora of [accent].
+class ObsScaffold extends StatelessWidget {
+  final Color accent;
+  final Color? accent2;
+  final Color? backgroundColor;
+  final Widget body;
+  final Widget? bottomNavigationBar;
+  const ObsScaffold({super.key, required this.accent, this.accent2, this.backgroundColor, required this.body,
+      this.bottomNavigationBar});
+
+  @override
+  Widget build(BuildContext c) => Scaffold(
+        backgroundColor: backgroundColor,
+        bottomNavigationBar: bottomNavigationBar,
+        body: ObsPage(accent: accent, accent2: accent2, child: body),
+      );
+}

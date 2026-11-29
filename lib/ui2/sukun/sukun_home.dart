@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../sky/sky_model.dart';
 import '../theme.dart';
 import '../grammar.dart';
+import '../observatory.dart';
 
 /// The sky behind the whole Home tab: gradient, stars by night, and the warm
 /// glow on the side of the sky where the sun is low.
@@ -73,16 +74,18 @@ class _SkyPainter extends CustomPainter {
   bool shouldRepaint(_SkyPainter o) => o.sky != sky;
 }
 
-/// Where a body sits on the soft arch: f = 0 rising side (left) … 1 setting side.
+/// Where a body sits on the arc: a true half circle standing on the horizon
+/// (owner, 2026-11-30). f = 0 rising side (left) … 1 setting side.
 class _ArcGeometry {
   final Size size;
   _ArcGeometry(this.size);
-  double get horizonY => size.height * 0.76;
-  double get inset => math.min(44, size.width * 0.16);
-  double get height => (horizonY - 22) * 0.86;
-  Offset point(double f) => Offset(
-      inset + (size.width - 2 * inset) * f,
-      horizonY - height * math.pow(math.sin(math.pi * f.clamp(0.0, 1.0)), 0.8));
+  double get horizonY => size.height - 6;
+  double get inset => 6;
+  double get radius => math.min((size.width - 2 * inset) / 2, horizonY - 14);
+  Offset point(double f) {
+    final a = math.pi * f.clamp(0.0, 1.0);
+    return Offset(size.width / 2 - radius * math.cos(a), horizonY - radius * math.sin(a));
+  }
 }
 
 /// The countdown to the next prayer, Sukun's hero.
@@ -91,8 +94,10 @@ class SukunCountdown extends StatelessWidget {
   final String prayer;
   final DateTime at;
   final DateTime now;
+  /// A second fact beside the time: "sunrise 6:41" by night, "sunset 5:32" by day.
+  final String? note;
   const SukunCountdown(
-      {super.key, required this.sky, required this.prayer, required this.at, required this.now});
+      {super.key, required this.sky, required this.prayer, required this.at, required this.now, this.note});
 
   @override
   Widget build(BuildContext c) {
@@ -100,34 +105,38 @@ class SukunCountdown extends StatelessWidget {
     final h = left.inHours, m = left.inMinutes % 60;
     final ink = sky.ink;
     Widget unit(String s) => Padding(
-        padding: const EdgeInsets.only(left: 2, right: S.x2),
-        child: Text(s, style: F.heroUnit.copyWith(color: ink.withValues(alpha: 0.6))));
+        padding: const EdgeInsets.only(left: 4, right: S.x2),
+        child: Text(s, style: FO.unit.copyWith(color: ink.withValues(alpha: 0.55))));
+    final big = FO.giant.copyWith(color: ink);
     return Semantics(
       label: '$prayer in $h hours $m minutes',
       child: ExcludeSemantics(
-        child: Column(children: [
-          Text(prayer.toUpperCase(), style: F.eyebrow.copyWith(color: sky.accent)),
-          const SizedBox(height: S.x3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${prayer.toUpperCase()} IN',
+              style: F.eyebrow.copyWith(color: sky.accent, fontWeight: FontWeight.w700)),
           FittedBox(
             fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 if (h > 0) ...[
-                  Text('$h', style: F.hero.copyWith(color: ink)),
+                  Text('$h', style: big),
                   unit('h'),
+                  Text(m.toString().padLeft(2, '0'), style: big),
+                  unit('m'),
+                ] else ...[
+                  Text('$m', style: big),
+                  unit('min'),
                 ],
-                Text(h > 0 ? m.toString().padLeft(2, '0') : '$m',
-                    style: F.hero.copyWith(color: ink)),
-                unit('m'),
               ],
             ),
           ),
-          const SizedBox(height: S.x3),
-          Text('at ${TimeOfDay.fromDateTime(at).format(c)}',
-              style: F.head.copyWith(color: ink.withValues(alpha: 0.72), fontWeight: FontWeight.w400)),
+          Text(
+              'at ${TimeOfDay.fromDateTime(at).format(c)}${note == null ? '' : '  ·  $note'}',
+              style: F.body.copyWith(color: ink.withValues(alpha: 0.72), fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -139,7 +148,9 @@ class SukunCountdown extends StatelessWidget {
 class SukunSkyArc extends StatelessWidget {
   final SkyState sky;
   final DateTime now;
-  const SukunSkyArc({super.key, required this.sky, required this.now});
+  /// Where the prayers sit on the path (0 … 1).
+  final List<double> marks;
+  const SukunSkyArc({super.key, required this.sky, required this.now, this.marks = const [0.02, 0.98]});
 
   @override
   Widget build(BuildContext c) {
@@ -149,7 +160,7 @@ class SukunSkyArc extends StatelessWidget {
         final g = _ArcGeometry(size);
         final f = sky.arcProgress;
         final pos = g.point(f);
-        final bodySize = 30.0;
+        final bodySize = sky.isNight ? 46.0 : 52.0;
         final Widget body;
         if (sky.isNight) {
           // Moon lit on the side facing the sun (below the horizon on the
@@ -181,7 +192,7 @@ class SukunSkyArc extends StatelessWidget {
         }
         final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
         return Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(child: CustomPaint(painter: _ArcPainter(g, f, sky.ink, tone))),
+          Positioned.fill(child: CustomPaint(painter: _ArcPainter(g, f, sky.ink, tone, sky.accent, marks))),
           // Only what is above the horizon shows.
           Positioned.fill(
             child: ClipRect(
@@ -245,8 +256,9 @@ class _Halo extends StatelessWidget {
 class _ArcPainter extends CustomPainter {
   final _ArcGeometry g;
   final double f;
-  final Color ink, tone;
-  _ArcPainter(this.g, this.f, this.ink, this.tone);
+  final Color ink, tone, mark;
+  final List<double> marks;
+  _ArcPainter(this.g, this.f, this.ink, this.tone, this.mark, this.marks);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -260,35 +272,30 @@ class _ArcPainter extends CustomPainter {
             ink.withValues(alpha: 0.3),
             ink.withValues(alpha: 0),
           ]).createShader(hr));
-    // Trail behind the body: 24 short segments, brighter toward the body.
-    for (var i = 0; i < 24; i++) {
-      final t0 = f - 0.42 * (24 - i) / 24, t1 = f - 0.42 * (23 - i) / 24;
-      if (t1 <= 0) continue;
-      final path = Path();
-      const n = 8;
-      for (var k = 0; k <= n; k++) {
-        final p = g.point(math.max(0, t0) + (t1 - math.max(0, t0)) * k / n);
-        k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    // The path as a string of pearls: brighter toward the body behind it,
+    // faint and even ahead of it.
+    const n = 64;
+    for (var i = 0; i <= n; i++) {
+      final t = i / n;
+      if (t < f - 0.015) {
+        canvas.drawCircle(g.point(t), 1.3,
+            Paint()..color = tone.withValues(alpha: 0.08 + 0.55 * math.pow(t / math.max(f, 0.001), 2.2).toDouble()));
+      } else if (t > f + 0.03) {
+        canvas.drawCircle(g.point(t), 0.9, Paint()..color = ink.withValues(alpha: 0.26));
       }
-      canvas.drawPath(
-          path,
+    }
+    // Small open rings where the prayers sit on the path.
+    for (final m in marks) {
+      canvas.drawCircle(g.point(m), 3,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.8
-            ..strokeCap = StrokeCap.round
-            ..color = tone.withValues(alpha: 0.8 * math.pow((i + 1) / 24, 2).toDouble()));
-    }
-    // A few fading dots ahead of it.
-    for (var i = 1; i < 7; i++) {
-      final t = f + 0.035 * i;
-      if (t >= 1) break;
-      canvas.drawCircle(g.point(t), 1.1,
-          Paint()..color = ink.withValues(alpha: 0.3 * math.pow(1 - i / 7, 1.8).toDouble()));
+            ..strokeWidth = 1.2
+            ..color = mark.withValues(alpha: 0.8));
     }
   }
 
   @override
-  bool shouldRepaint(_ArcPainter o) => o.f != f || o.ink != ink || o.tone != tone;
+  bool shouldRepaint(_ArcPainter o) => o.f != f || o.ink != ink || o.tone != tone || o.marks != marks;
 }
 
 /// The five prayers with their times; the next one is marked.
@@ -301,37 +308,41 @@ class SukunPrayerStrip extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final ink = sky.ink;
-    return Row(children: [
-      for (final (name, t) in day.prayers)
-        Expanded(
-          child: Semantics(
-            label: '$name ${TimeOfDay.fromDateTime(t).format(c)}${name == next ? ', next' : ''}',
-            child: ExcludeSemantics(
-              child: Column(children: [
-                Container(
-                  width: name == next ? 7 : 4,
-                  height: name == next ? 7 : 4,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: name == next ? sky.accent : ink.withValues(alpha: 0.3),
-                  ),
+    // A glass rail; the next prayer is lit like a lantern.
+    return Container(
+      padding: const EdgeInsets.all(S.x1),
+      decoration: O.glass(!sky.light, radius: R.rXl),
+      child: Row(children: [
+        for (final (name, t) in day.prayers)
+          Expanded(
+            child: Semantics(
+              label: '$name ${TimeOfDay.fromDateTime(t).format(c)}${name == next ? ', next' : ''}',
+              child: ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: name == next
+                      ? BoxDecoration(gradient: O.gold, borderRadius: R.rLg, boxShadow: O.glow(C.champagne, a: .45, r: 18))
+                      : null,
+                  child: Column(children: [
+                    Text(name,
+                        maxLines: 1,
+                        style: F.cap.copyWith(
+                            color: name == next ? O.onGold : ink.withValues(alpha: 0.82),
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(_hm(t),
+                        style: F.time.copyWith(
+                            color: name == next ? O.onGold : ink.withValues(alpha: 0.82))),
+                  ]),
                 ),
-                const SizedBox(height: S.x3),
-                Text(name,
-                    style: F.body.copyWith(
-                        color: name == next ? sky.accent : ink.withValues(alpha: 0.75),
-                        fontWeight: name == next ? FontWeight.w600 : FontWeight.w400)),
-                const SizedBox(height: S.x1),
-                Text(_hm(t),
-                    style: F.time.copyWith(
-                        color: name == next ? ink : ink.withValues(alpha: 0.75))),
-              ]),
+              ),
             ),
           ),
-        ),
-    ]);
+      ]),
+    );
   }
 
+  static String hm(DateTime t) => _hm(t);
   static String _hm(DateTime t) {
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
     return '$h:${t.minute.toString().padLeft(2, '0')}';
@@ -345,35 +356,21 @@ class SukunGlass extends StatelessWidget {
   final EdgeInsets pad;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final Color? tint;
   const SukunGlass(
-      {super.key, required this.sky, required this.child, this.pad = const EdgeInsets.all(S.x4), this.onTap, this.semanticLabel});
+      {super.key, required this.sky, required this.child, this.pad = const EdgeInsets.all(S.x4), this.onTap, this.semanticLabel, this.tint});
 
   @override
-  Widget build(BuildContext c) {
-    final ink = sky.ink;
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: semanticLabel,
-      child: Container(
-        width: double.infinity,
-        padding: pad,
-        decoration: BoxDecoration(
-          borderRadius: R.rXl,
-          color: ink.withValues(alpha: sky.light ? 0.05 : 0.07),
-          border: Border.all(color: ink.withValues(alpha: sky.light ? 0.10 : 0.14), width: 0.7),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              (sky.light ? C.white : SkyModel.lightInk).withValues(alpha: sky.light ? 0.35 : 0.06),
-              (sky.light ? C.white : SkyModel.lightInk).withValues(alpha: sky.light ? 0.12 : 0.02),
-            ],
-          ),
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: semanticLabel,
+        child: Container(
+          width: double.infinity,
+          padding: pad,
+          decoration: O.glass(!sky.light, tint: tint, radius: O.r26),
+          child: child,
         ),
-        child: child,
-      ),
-    );
-  }
+      );
 }
 
 /// The Fajr alarm card: what the band will do, and whether it has it.
@@ -384,8 +381,11 @@ class SukunFajrCard extends StatelessWidget {
   final bool onBand;
   final DateTime now;
   final VoidCallback? onTap;
+  /// Minutes after Fajr the buzz comes.
+  final int? offset;
   const SukunFajrCard(
       {super.key,
+      this.offset,
       required this.sky,
       required this.enabled,
       required this.at,
@@ -404,9 +404,11 @@ class SukunFajrCard extends StatelessWidget {
             1;
     final status = !enabled
         ? 'Off'
-        : (onBand ? 'On your band' : 'Not on the band yet');
+        : (onBand ? 'On your band' : 'Not on the band yet') + (offset == null ? '' : ' · +$offset min');
     return SukunGlass(
       sky: sky,
+      tint: O.ember,
+      pad: const EdgeInsets.fromLTRB(S.x3, S.x3, S.x4, S.x3),
       onTap: onTap,
       semanticLabel: 'Fajr alarm, $status${when == null ? '' : ', ${TimeOfDay.fromDateTime(when).format(c)}'}',
       child: ExcludeSemantics(
@@ -421,11 +423,11 @@ class SukunFajrCard extends StatelessWidget {
     final time = enabled && when != null
         ? Column(crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
             Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(SukunPrayerStrip._hm(when), style: F.n34.copyWith(color: ink)),
+              Text(SukunPrayerStrip._hm(when), style: FO.mid.copyWith(color: ink)),
               const SizedBox(width: 3),
-              Text(when.hour < 12 ? 'AM' : 'PM', style: F.cap.copyWith(color: ink.withValues(alpha: 0.7))),
+              Text(when.hour < 12 ? 'AM' : 'PM', style: F.over.copyWith(color: ink.withValues(alpha: 0.6), fontWeight: FontWeight.w700)),
             ]),
-            Text(tomorrow ? 'Tomorrow' : 'Today', style: F.cap.copyWith(color: ink.withValues(alpha: 0.75))),
+            Text(tomorrow ? 'Tomorrow' : 'Today', style: F.over.copyWith(color: ink.withValues(alpha: 0.55), fontWeight: FontWeight.w700)),
           ])
         : null;
     final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -437,10 +439,11 @@ class SukunFajrCard extends StatelessWidget {
           height: 7,
           decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: enabled && onBand ? C.sage : (enabled ? C.champagne : ink.withValues(alpha: 0.35))),
+              color: enabled && onBand ? C.green : (enabled ? C.champagne : ink.withValues(alpha: 0.35)),
+              boxShadow: enabled && onBand ? O.glow(C.green, a: .8, r: 6) : null),
         ),
         const SizedBox(width: S.x2),
-        Flexible(child: Text(status, style: F.body.copyWith(color: ink.withValues(alpha: 0.8)))),
+        Flexible(child: Text(status, style: F.cap.copyWith(color: ink.withValues(alpha: 0.66), fontWeight: FontWeight.w600))),
       ]),
       if (stacked && time != null) ...[
         const SizedBox(height: S.x2),
@@ -449,16 +452,18 @@ class SukunFajrCard extends StatelessWidget {
     ]);
     return Row(children: [
           Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: 0.08)),
-            child: Icon(Icons.alarm_rounded, size: 22, color: ink.withValues(alpha: 0.9)),
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: O.emberFill,
+                boxShadow: O.glow(O.ember, a: .5, r: 16)),
+            child: const Icon(LucideIcons.alarmClock, size: 21, color: O.onEmber),
           ),
           const SizedBox(width: S.x3),
           Expanded(child: title),
           if (!stacked && time != null) time,
           const SizedBox(width: S.x2),
-          Icon(Icons.chevron_right_rounded, size: 20, color: ink.withValues(alpha: 0.5)),
         ]);
   }
 }
@@ -675,10 +680,53 @@ class SukunMoreHint extends StatelessWidget {
         semanticLabel: label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: S.tap),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
-            Icon(LucideIcons.chevronDown, size: 18, color: sky.ink.withValues(alpha: 0.55)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: F.cap.copyWith(color: sky.ink.withValues(alpha: 0.62), fontWeight: FontWeight.w700)),
+            const SizedBox(width: S.x1),
+            Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.55)),
           ]),
         ),
       );
+}
+
+
+/// Edge's three numbers as glowing stones beside the countdown: Recovery
+/// (mint), Strain (amber), Sleep (periwinkle). Each opens its own screen.
+class SukunVitals extends StatelessWidget {
+  final SkyState sky;
+  final List<({String label, String value, double? fraction, Color color, VoidCallback onTap})> items;
+  const SukunVitals({super.key, required this.sky, required this.items});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final it in items)
+        Pressable(
+          onTap: it.onTap,
+          semanticLabel: '${it.label} ${it.value}',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x1),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              GlowRing(
+                value: it.fraction ?? 0,
+                color: it.color,
+                size: 48,
+                thick: .13,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Text(it.value, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(it.label.toUpperCase(),
+                  style: FO.tiny.copyWith(color: sky.light ? ink.withValues(alpha: .6) : it.color)),
+            ]),
+          ),
+        ),
+    ]);
+  }
 }

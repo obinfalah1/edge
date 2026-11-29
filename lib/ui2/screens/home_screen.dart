@@ -2390,6 +2390,16 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   }
 
   /// Sukun's Today. Rebuilds itself on the sky clock.
+  /// Where the prayers sit on the sky path: the two ends, and by day Dhuhr
+  /// and Asr at their share of sunrise → Maghrib.
+  static List<double> _arcMarks(SkyState sky, PrayerDay? day) {
+    if (day == null || sky.isNight) return const [0.02, 0.98];
+    final span = day.maghrib.difference(day.sunrise).inSeconds;
+    if (span <= 0) return const [0.02, 0.98];
+    double f(DateTime t) => (t.difference(day.sunrise).inSeconds / span).clamp(0.0, 1.0);
+    return [0.02, f(day.dhuhr), f(day.asr), 0.98];
+  }
+
   Widget _sukunHero(BuildContext c) => ListenableBuilder(
         listenable: SkyClock.instance,
         builder: (c, _) {
@@ -2409,11 +2419,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           final d = _d;
           String pct(Metric? m) => m?.value == null ? '—' : '${m!.value!.round()}%';
           String strain(Metric? m) => m?.value == null ? '—' : m!.value!.toStringAsFixed(1);
-          String hm(Metric? m) {
+          String hmShort(Metric? m) {
             final v = m?.value;
             if (v == null) return '—';
             final mins = v.round();
-            return '${mins ~/ 60}h ${(mins % 60).toString().padLeft(2, '0')}m';
+            return '${mins ~/ 60}h${(mins % 60).toString().padLeft(2, '0')}';
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: S.x3),
@@ -2434,32 +2444,55 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ]),
             ),
             const Spacer(flex: 2),
-            if (next != null)
-              SukunCountdown(sky: sky, prayer: next.$1, at: next.$2, now: now)
-            else
-              Text('Prayer times appear once the Fajr alarm has fetched them',
-                  textAlign: TextAlign.center,
-                  style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
-            SizedBox(height: 230, child: SukunSkyArc(sky: sky, now: now)),
+            // Observatory: the countdown on the left, Edge's three numbers
+            // as stones on the right, then the half-circle sky.
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: next != null
+                    ? SukunCountdown(
+                        sky: sky,
+                        prayer: next.$1,
+                        at: next.$2,
+                        now: now,
+                        note: day == null
+                            ? null
+                            : sky.isNight
+                                ? 'sunrise ${SukunPrayerStrip.hm(day.sunrise)}'
+                                : 'sunset ${SukunPrayerStrip.hm(day.maghrib)}')
+                    : Text('Prayer times appear once the Fajr alarm has fetched them',
+                        style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
+              ),
+              const SizedBox(width: S.x2),
+              SukunVitals(sky: sky, items: [
+                (label: 'Recovery', value: pct(d?.readiness),
+                    fraction: d?.readiness.value == null ? null : d!.readiness.value! / 100,
+                    color: C.green, onTap: () => go(c, const ReadinessDetail())),
+                (label: 'Strain', value: strain(d?.strain),
+                    fraction: d?.strain.value == null ? null : d!.strain.value! / 21,
+                    color: C.purple, onTap: () => go(c, const DayStrainDetail())),
+                (label: 'Sleep', value: hmShort(d?.sleepMin),
+                    fraction: d?.sleepMin.value == null || d?.sleepNeedMin.value == null
+                        ? null
+                        : d!.sleepMin.value! / d.sleepNeedMin.value!,
+                    color: C.blue, onTap: () => go(c, const SleepDetail())),
+              ]),
+            ]),
+            SizedBox(
+                height: 190,
+                child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
+            const SizedBox(height: S.x4),
             if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
-            const Spacer(flex: 2),
+            const SizedBox(height: S.x3),
             SukunFajrCard(
               sky: sky,
               enabled: app.fajrAlarm.enabled,
               at: fajrAt,
               onBand: onBand,
               now: now,
+              offset: app.fajrAlarm.offsetMinutes,
               onTap: () => go(c, const AlarmScreen()),
             ),
             const Spacer(),
-            SukunMetricsLine(sky: sky, items: [
-              (icon: LucideIcons.batteryCharging, value: pct(d?.readiness), label: 'Recovery',
-                  onTap: () => go(c, const ReadinessDetail())),
-              (icon: LucideIcons.zap, value: strain(d?.strain), label: 'Strain',
-                  onTap: () => go(c, const DayStrainDetail())),
-              (icon: LucideIcons.moon, value: hm(d?.sleepMin), label: 'Sleep',
-                  onTap: () => go(c, const SleepDetail())),
-            ]),
             const SizedBox(height: S.x2),
             Center(
               child: SukunMoreHint(
@@ -2477,7 +2510,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   Widget build(BuildContext c) {
     if (!widget.details) return _sukunToday(c);
     final p = P.of(c);
-    return Scaffold(
+    return ObsScaffold(accent: C.green, accent2: C.blue,
       backgroundColor: p.bg,
       body: SafeArea(
         bottom: false,

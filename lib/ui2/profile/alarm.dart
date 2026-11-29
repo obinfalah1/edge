@@ -327,7 +327,7 @@ class AlarmScreenView extends StatelessWidget {
     final at = armedAt;
     final fired = firedAt;
     final anyDayEnabled = schedule.any((d) => d.enabled);
-    return Scaffold(
+    return ObsScaffold(accent: O.ember, accent2: C.red,
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [

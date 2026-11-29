@@ -828,7 +828,7 @@ class MoreSettingsView extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final on = l?.stateOn ?? 'On';
     final off = l?.stateOff ?? 'Off';
-    return Scaffold(
+    return ObsScaffold(accent: C.champagne, accent2: C.blue,
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
