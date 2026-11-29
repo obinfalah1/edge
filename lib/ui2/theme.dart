@@ -588,11 +588,16 @@ class O {
   static const lightGlassRim = Color(0xFFFFFFFF);
   static const lightGlassEdge = Color(0x1A1B2233);
   /// The selected tab's pill: white 12 % by night, ink 7 % by day.
-  static const tabPill = Color(0x1FFFFFFF);
+  static const tabPill = Color(0x2EFFFFFF);
+  /// The App Store-style tab bar glass: a clear tint over a real blur.
+  static const barTop = Color(0x29FFFFFF);
+  static const barBottom = Color(0x12FFFFFF);
+  static const barTopLight = Color(0xD9FFFFFF);
+  static const barBottomLight = Color(0xB3FFFFFF);
   /// Night water below the horizon on Today (FigCraft: #1A1830 → #080A14).
   static const waterTop = Color(0xEB1A1830);
   static const waterBottom = Color(0xF5080A14);
-  static const tabPillLight = Color(0x121B2233);
+  static const tabPillLight = Color(0x141B2233);
   /// The Awake lane: a pale rose, the lightest of the four sleep lanes.
   static const awake = Color(0xFFFFC9D6);
 

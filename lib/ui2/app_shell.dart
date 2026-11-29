@@ -11,6 +11,8 @@
 // a screen can do on its own. Anything that feels like another destination is
 // a section or a pushed screen inside the domain that owns it.
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -214,7 +216,17 @@ class _AppShellState extends State<AppShell> {
           child: Column(
             children: [
               Expanded(
-                child: IndexedStack(
+                // A soft fade into the tab bar, as the App Store does, rather
+                // than a hard edge where the scroll area ends.
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: const [C.white, C.white, O.clear],
+                    stops: [0, 1 - (S.x6 / (r.height <= 0 ? 1 : r.height)).clamp(0.0, 1.0), 1],
+                  ).createShader(r),
+                  child: IndexedStack(
                   index: _current.index,
                   children: [
                     // An unvisited tab is an empty box, not a built screen — the
@@ -237,6 +249,7 @@ class _AppShellState extends State<AppShell> {
                       else
                         const SizedBox.shrink(),
                   ],
+                ),
                 ),
               ),
               if (widget.banner != null) widget.banner!,
@@ -262,15 +275,30 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    // Observatory: a floating glass capsule over the page.
+    // Like the App Store's iOS 26 bar: a floating capsule of real frosted
+    // glass (what is behind it is blurred, not covered), a clear tint, a
+    // bright rim. No drop shadow: under glass it shows through as a slab.
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: S.x2),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, 0),
-        child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: O.glass(p.dark, radius: R.rPill, strong: true),
+        padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, 0),
+        child: ClipRRect(
+          borderRadius: R.rPill,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: Container(
+          constraints: const BoxConstraints(minHeight: 62),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            borderRadius: R.rPill,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: p.dark ? const [O.barTop, O.barBottom] : const [O.barTopLight, O.barBottomLight],
+            ),
+            border: p.dark ? const GradientBoxBorder() : Border.all(color: O.lightGlassEdge),
+          ),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -285,6 +313,8 @@ class _TabBar extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ),
           ),
         ),
       ),
@@ -303,7 +333,8 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     // Sukun has one accent: every selected tab is champagne.
-    final ink = on ? p.on(C.champagne) : p.ink2;
+    // App Store: the selected tab tinted, the others in the label colour.
+    final ink = on ? p.on(C.champagne) : p.ink;
     final label = domain.title(c);
     return Semantics(
       selected: on,
@@ -314,7 +345,7 @@ class _Tab extends StatelessWidget {
           duration: motion(c, Motion.base),
           // FigCraft: the selected tab is a wide pill filling its quarter.
           width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 50),
+          constraints: const BoxConstraints(minHeight: 54),
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           decoration: BoxDecoration(
             color: on ? (p.dark ? O.tabPill : O.tabPillLight) : O.clear,
@@ -323,8 +354,8 @@ class _Tab extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(domain.icon, size: 20, color: ink),
-              const SizedBox(height: 3),
+              Icon(domain.icon, size: 22, color: ink),
+              const SizedBox(height: 2),
               Text(
                 label,
                 textAlign: TextAlign.center,
