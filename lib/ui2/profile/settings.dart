@@ -895,7 +895,7 @@ class MoreSettingsView extends StatelessWidget {
                           'Broadcast live heart rate over standard Bluetooth to gym equipment and fitness apps',
                       value: hrBroadcastBusy ? '…' : (hrBroadcast ? on : off),
                       chevron: false,
-                      onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
+                      toggleRow: true, onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
                     ),
                   ],
                   if (backgroundExempt != null)

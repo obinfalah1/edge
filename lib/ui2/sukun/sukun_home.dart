@@ -114,7 +114,10 @@ class SukunCountdown extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${prayer.toUpperCase()} IN',
               style: F.eyebrow.copyWith(color: sky.accent, fontWeight: FontWeight.w700)),
-          FittedBox(
+          ConstrainedBox(
+            // A short phone gets a shorter number, so the page still fits.
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height < 840 ? 124 : double.infinity),
+            child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(
@@ -133,7 +136,7 @@ class SukunCountdown extends StatelessWidget {
                 ],
               ],
             ),
-          ),
+          )),
           Text(
               'at ${TimeOfDay.fromDateTime(at).format(c)}${note == null ? '' : '  ·  $note'}',
               style: F.body.copyWith(color: ink.withValues(alpha: 0.72), fontWeight: FontWeight.w600)),
@@ -308,6 +311,33 @@ class SukunPrayerStrip extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final ink = sky.ink;
+    // Very large text: five rows, name left and time right, the next one lit.
+    if (bigText(c)) {
+      return Container(
+        padding: const EdgeInsets.all(S.x1),
+        decoration: O.glass(!sky.light, radius: R.rXl),
+        child: Column(children: [
+          for (final (name, t) in day.prayers)
+            Semantics(
+              label: '$name ${TimeOfDay.fromDateTime(t).format(c)}${name == next ? ', next' : ''}',
+              child: ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
+                  decoration: name == next ? BoxDecoration(gradient: O.gold, borderRadius: R.rLg) : null,
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(name,
+                          style: F.body.copyWith(
+                              color: name == next ? O.onGold : ink, fontWeight: FontWeight.w700)),
+                    ),
+                    Text(_hm(t), style: F.time.copyWith(color: name == next ? O.onGold : ink)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      );
+    }
     // A glass rail; the next prayer is lit like a lantern.
     return Container(
       padding: const EdgeInsets.all(S.x1),

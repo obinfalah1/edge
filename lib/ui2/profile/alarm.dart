@@ -388,7 +388,8 @@ class AlarmScreenView extends StatelessWidget {
                                   icon: _stateIcon(state)),
                             ]),
                       ),
-                      if (fajrPrayer != null && fajrNext != null &&
+                      // Very large text: the Next row below says the same.
+                      if (!bigText(c) && fajrPrayer != null && fajrNext != null &&
                           fajrNext!.difference(at).inMinutes.abs() < 2)
                         _DawnLine(fajr: fajrPrayer!, buzz: fajrNext!),
                     ]),

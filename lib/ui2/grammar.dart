@@ -3325,7 +3325,7 @@ class NavBar extends StatelessWidget {
                   Text(
                     sub,
                     style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
               ],
