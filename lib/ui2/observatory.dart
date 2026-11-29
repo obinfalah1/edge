@@ -144,7 +144,8 @@ class _GlowRingPainter extends CustomPainter {
   _GlowRingPainter(this.v, this.c, this.thick, this.trackInk);
   @override
   void paint(Canvas canvas, Size s) {
-    final w = s.width * thick;
+    // [thick] is a share of the radius, as in FigCraft (inner radius 1 − thick).
+    final w = s.width / 2 * thick;
     final rect = (Offset.zero & s).deflate(w / 2);
     canvas.drawArc(rect, 0, math.pi * 2, false,
         Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = trackInk.withValues(alpha: .10));
@@ -152,7 +153,7 @@ class _GlowRingPainter extends CustomPainter {
     final sweep = math.pi * 2 * v;
     canvas.drawArc(rect, -math.pi / 2, sweep, false,
         Paint()..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round
-          ..color = c.withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+          ..color = c.withValues(alpha: .5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     canvas.drawArc(rect, -math.pi / 2, sweep, false,
         Paint()..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round..color = c);
   }

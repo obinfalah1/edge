@@ -587,6 +587,12 @@ class O {
   static const lightGlassFill = Color(0xB8FFFFFF);
   static const lightGlassRim = Color(0xFFFFFFFF);
   static const lightGlassEdge = Color(0x1A1B2233);
+  /// The selected tab's pill: white 12 % by night, ink 7 % by day.
+  static const tabPill = Color(0x1FFFFFFF);
+  /// Night water below the horizon on Today (FigCraft: #1A1830 → #080A14).
+  static const waterTop = Color(0xEB1A1830);
+  static const waterBottom = Color(0xF5080A14);
+  static const tabPillLight = Color(0x121B2233);
   /// The Awake lane: a pale rose, the lightest of the four sleep lanes.
   static const awake = Color(0xFFFFC9D6);
 
@@ -720,7 +726,11 @@ class FO {
   static const tiny = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 10.5,
       height: 14 / 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  /// The stone labels under the Today rings (FigCraft: 9 pt, heavy, spaced).
+  static const micro = TextStyle(
+      fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 9,
+      height: 12 / 9, fontWeight: FontWeight.w800, letterSpacing: 1.4);
   static const tab = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 10.5,
-      height: 14 / 10.5, fontWeight: FontWeight.w700);
+      height: 14 / 10.5, fontWeight: FontWeight.w600);
 }

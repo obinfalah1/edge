@@ -57,6 +57,19 @@ class _SkyPainter extends CustomPainter {
         canvas.drawCircle(Offset(x, y), s, paint);
       }
     }
+    // Observatory: by night the bottom of the sky (behind the tab bar) is the
+    // same dark water the arc lays from its horizon down.
+    if (!sky.light) {
+      final w = Rect.fromLTRB(0, size.height * 0.7, size.width, size.height);
+      canvas.drawRect(
+          w,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [O.waterTop, O.waterBottom],
+            ).createShader(w));
+    }
     // Sunrise / sunset glow on the low sun's side (rising side on the left).
     if (sky.horizonGlow > 0.01) {
       final glowX = sky.glowAt < 0.5 ? size.width * 0.12 : size.width * 0.88;
@@ -195,6 +208,28 @@ class SukunSkyArc extends StatelessWidget {
         }
         final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
         return Stack(clipBehavior: Clip.none, children: [
+          // Observatory: by night the land below the horizon is dark water,
+          // from the horizon line down past the bottom of the screen, so the
+          // rail, the card and the tab bar sit on near-black as in FigCraft.
+          if (!sky.light)
+            Positioned(
+              left: -S.x16,
+              right: -S.x16,
+              top: g.horizonY + 1,
+              height: 1400,
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [O.waterTop, O.waterBottom],
+                      stops: [0, .35],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned.fill(child: CustomPaint(painter: _ArcPainter(g, f, sky.ink, tone, sky.accent, marks))),
           // Only what is above the horizon shows.
           Positioned.fill(
@@ -745,7 +780,7 @@ class SukunVitals extends StatelessWidget {
               GlowRing(
                 value: it.fraction ?? 0,
                 color: it.color,
-                size: 48,
+                size: 46,
                 thick: .13,
                 child: it.value == null
                     ? Icon(it.icon, size: 18, color: ink.withValues(alpha: .45))
@@ -753,7 +788,7 @@ class SukunVitals extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Padding(
                           padding: const EdgeInsets.all(5),
-                          child: Text(it.value!, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800)),
+                          child: Text(it.value!, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w700)),
                         ),
                       ),
               ),
@@ -763,7 +798,7 @@ class SukunVitals extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(it.label.toUpperCase(),
-                      style: FO.tiny.copyWith(color: sky.light ? ink.withValues(alpha: .6) : it.color)),
+                      style: FO.micro.copyWith(color: sky.light ? ink.withValues(alpha: .6) : it.color)),
                 ),
               ),
             ]),

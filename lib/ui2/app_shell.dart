@@ -312,9 +312,12 @@ class _Tab extends StatelessWidget {
         semanticLabel: label,
         child: AnimatedContainer(
           duration: motion(c, Motion.base),
+          // FigCraft: the selected tab is a wide pill filling its quarter.
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           decoration: BoxDecoration(
-            color: on ? p.wash(p.ink, strength: .7) : O.clear,
+            color: on ? (p.dark ? O.tabPill : O.tabPillLight) : O.clear,
             borderRadius: R.rPill,
           ),
           child: Column(
