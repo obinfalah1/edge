@@ -108,19 +108,22 @@ class SukunCountdown extends StatelessWidget {
         child: Column(children: [
           Text(prayer.toUpperCase(), style: F.eyebrow.copyWith(color: sky.accent)),
           const SizedBox(height: S.x3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              if (h > 0) ...[
-                Text('$h', style: F.hero.copyWith(color: ink)),
-                unit('h'),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                if (h > 0) ...[
+                  Text('$h', style: F.hero.copyWith(color: ink)),
+                  unit('h'),
+                ],
+                Text(h > 0 ? m.toString().padLeft(2, '0') : '$m',
+                    style: F.hero.copyWith(color: ink)),
+                unit('m'),
               ],
-              Text(h > 0 ? m.toString().padLeft(2, '0') : '$m',
-                  style: F.hero.copyWith(color: ink)),
-              unit('m'),
-            ],
+            ),
           ),
           const SizedBox(height: S.x3),
           Text('at ${TimeOfDay.fromDateTime(at).format(c)}',
@@ -407,7 +410,44 @@ class SukunFajrCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel: 'Fajr alarm, $status${when == null ? '' : ', ${TimeOfDay.fromDateTime(when).format(c)}'}',
       child: ExcludeSemantics(
-        child: Row(children: [
+        child: _fajrLayout(c, ink, when, tomorrow, status),
+      ),
+    );
+  }
+
+  Widget _fajrLayout(BuildContext c, Color ink, DateTime? when, bool tomorrow, String status) {
+    // Very large text: the time goes under the title instead of beside it.
+    final stacked = MediaQuery.textScalerOf(c).scale(10) > 13;
+    final time = enabled && when != null
+        ? Column(crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text(SukunPrayerStrip._hm(when), style: F.n34.copyWith(color: ink)),
+              const SizedBox(width: 3),
+              Text(when.hour < 12 ? 'AM' : 'PM', style: F.cap.copyWith(color: ink.withValues(alpha: 0.7))),
+            ]),
+            Text(tomorrow ? 'Tomorrow' : 'Today', style: F.cap.copyWith(color: ink.withValues(alpha: 0.75))),
+          ])
+        : null;
+    final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Fajr alarm', style: F.t2.copyWith(color: ink)),
+      const SizedBox(height: 2),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: enabled && onBand ? C.sage : (enabled ? C.champagne : ink.withValues(alpha: 0.35))),
+        ),
+        const SizedBox(width: S.x2),
+        Flexible(child: Text(status, style: F.body.copyWith(color: ink.withValues(alpha: 0.8)))),
+      ]),
+      if (stacked && time != null) ...[
+        const SizedBox(height: S.x2),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: time),
+      ],
+    ]);
+    return Row(children: [
           Container(
             width: 46,
             height: 46,
@@ -415,37 +455,11 @@ class SukunFajrCard extends StatelessWidget {
             child: Icon(Icons.alarm_rounded, size: 22, color: ink.withValues(alpha: 0.9)),
           ),
           const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Fajr alarm', style: F.t2.copyWith(color: ink)),
-              const SizedBox(height: 2),
-              Row(children: [
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: enabled && onBand ? C.sage : (enabled ? C.champagne : ink.withValues(alpha: 0.35))),
-                ),
-                const SizedBox(width: S.x2),
-                Flexible(child: Text(status, style: F.body.copyWith(color: ink.withValues(alpha: 0.8)))),
-              ]),
-            ]),
-          ),
-          if (enabled && when != null)
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text(SukunPrayerStrip._hm(when), style: F.n34.copyWith(color: ink)),
-                const SizedBox(width: 3),
-                Text(when.hour < 12 ? 'AM' : 'PM', style: F.cap.copyWith(color: ink.withValues(alpha: 0.7))),
-              ]),
-              Text(tomorrow ? 'Tomorrow' : 'Today', style: F.cap.copyWith(color: ink.withValues(alpha: 0.75))),
-            ]),
+          Expanded(child: title),
+          if (!stacked && time != null) time,
           const SizedBox(width: S.x2),
           Icon(Icons.chevron_right_rounded, size: 20, color: ink.withValues(alpha: 0.5)),
-        ]),
-      ),
-    );
+        ]);
   }
 }
 

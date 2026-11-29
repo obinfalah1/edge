@@ -19,6 +19,8 @@
 // Nothing here reads the database, the band or the repository: a gallery that
 // needs data is a gallery nobody opens on a fresh install.
 
+import '../sukun/sukun_home.dart';
+import '../../sky/sky_model.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -152,7 +154,43 @@ Map<String, Widget> galleryCases() => {...componentCases(), ...extraCases()};
 
 /// The components. Listed separately from [extraCases], the primitives and
 /// painters, so the gallery screen can show them as their own scroll.
+// Sukun's Today pieces, against one fixed evening and one fixed noon.
+final _sukunDay = PrayerDay(
+  fajr: DateTime(2026, 11, 22, 5, 19), sunrise: DateTime(2026, 11, 22, 6, 41),
+  dhuhr: DateTime(2026, 11, 22, 12, 7), asr: DateTime(2026, 11, 22, 15, 9),
+  maghrib: DateTime(2026, 11, 22, 17, 32), isha: DateTime(2026, 11, 22, 18, 50),
+  hijri: (day: 11, month: 6, year: 1448));
+final _sukunNight = SkyModel.state(DateTime(2026, 11, 22, 20, 49), _sukunDay, dark: true);
+final _sukunNoon = SkyModel.state(DateTime(2026, 11, 22, 10, 55), _sukunDay, dark: false);
+Widget _onSky(SkyState sky, Widget child) => Stack(children: [
+      Positioned.fill(child: SukunSkyBackdrop(sky: sky)),
+      Padding(padding: const EdgeInsets.all(S.x4), child: child),
+    ]);
+
 Map<String, Widget> componentCases() => {
+      'sukun_header': _onSky(_sukunNight, SukunHeader(
+          sky: _sukunNight, now: DateTime(2026, 11, 22, 20, 49), hijri: _sukunDay.hijriText,
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            SukunBatteryPill(sky: _sukunNight, percent: 82, charging: false),
+            const SizedBox(width: S.x2),
+            SukunGlassButton(sky: _sukunNight, icon: LucideIcons.slidersHorizontal, label: 'Settings', onTap: () {}),
+          ]))),
+      'sukun_countdown': _onSky(_sukunNight, SukunCountdown(
+          sky: _sukunNight, prayer: 'Fajr', at: DateTime(2026, 11, 23, 5, 19), now: DateTime(2026, 11, 22, 20, 49))),
+      'sukun_arc_night': _onSky(_sukunNight, SizedBox(height: 230, child: SukunSkyArc(sky: _sukunNight, now: DateTime(2026, 11, 22, 20, 49)))),
+      'sukun_arc_noon': _onSky(_sukunNoon, SizedBox(height: 230, child: SukunSkyArc(sky: _sukunNoon, now: DateTime(2026, 11, 22, 10, 55)))),
+      'sukun_strip': _onSky(_sukunNoon, SukunPrayerStrip(sky: _sukunNoon, day: _sukunDay, next: 'Dhuhr')),
+      'sukun_fajr_card': _onSky(_sukunNight, SukunFajrCard(
+          sky: _sukunNight, enabled: true, at: DateTime(2026, 11, 23, 5, 34), onBand: true,
+          now: DateTime(2026, 11, 22, 20, 49), onTap: () {})),
+      'sukun_glass': _onSky(_sukunNoon, SukunGlass(sky: _sukunNoon, child: Text('Glass on the sky', style: F.body.copyWith(color: _sukunNoon.ink)))),
+      'sukun_metrics': _onSky(_sukunNight, SukunMetricsLine(sky: _sukunNight, items: [
+        (icon: LucideIcons.batteryCharging, value: '71%', label: 'Recovery', onTap: () {}),
+        (icon: LucideIcons.zap, value: '8.4', label: 'Strain', onTap: () {}),
+        (icon: LucideIcons.moon, value: '6h 42m', label: 'Sleep', onTap: () {}),
+      ])),
+      'sukun_more': _onSky(_sukunNight, Center(child: SukunMoreHint(sky: _sukunNight, label: 'Your day', onTap: () {}))),
+      'sukun_sky': SizedBox(height: 200, child: SukunSkyBackdrop(sky: _sukunNight)),
       // The one number the whole app is judged by, and the picture the app
       // leaves someone else's phone. Both are photographed rather than merely
       // swept: they are the two components a regression would be noticed in
