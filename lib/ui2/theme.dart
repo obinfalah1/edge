@@ -696,7 +696,7 @@ class FO {
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 22, height: 26 / 22);
   static const giant = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 144)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 150, height: 1.05,
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 164, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -7, fontFeatures: _tab);
   static const big = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 112)],

@@ -508,8 +508,10 @@ class AlarmScreenView extends StatelessWidget {
                     ? _fajrText('Fajr alarm off')
                     : _fajrText('Fajr alarm on — sent to the band'))),
         if (f.enabled) ...[
+          // The long "Tomorrow · Fajr … → buzz …" reads as the row's
+          // subtitle; as a value it squeezed the title to "Ne / xt".
           SetRow(LucideIcons.alarmClock, C.green, _fajrText('Next'),
-              value: when, chevron: false),
+              sub: when, chevron: false),
           SetRow(LucideIcons.clock, C.blue, _fajrText('Minutes after Fajr'),
               value: '${f.offsetMinutes} min',
               chevron: false,

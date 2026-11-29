@@ -847,7 +847,7 @@ class MoreSettingsView extends StatelessWidget {
                 // No "Edit profile" here. It lives in one place — Quick access
                 // on the Profile screen — because two doors to one form is how
                 // a user ends up unsure which one is the real setting.
-                settingsGroup(c, l?.settingsGroupTheBand ?? 'The band', [
+                settingsGroup(c, l?.settingsGroupTheBand ?? 'The band', eyebrow: true, [
                   if (hasBand) ...[
                   SetRow(LucideIcons.alarmClock, C.orange,
                       l?.settingsAlarmRowTitle ?? 'Alarm',
@@ -923,7 +923,7 @@ class MoreSettingsView extends StatelessWidget {
                 ]),
                 // Band, App, Data, Privacy, Advanced: named for what is in
                 // them, so nothing needs a sub-line listing its contents.
-                settingsGroup(c, l?.settingsGroupApp ?? 'App', [
+                settingsGroup(c, l?.settingsGroupApp ?? 'App', eyebrow: true, [
                   SetRow(LucideIcons.bell, C.blue,
                       l?.settingsManageNotificationsRowTitle ??
                           'Manage notifications',
@@ -977,7 +977,7 @@ class MoreSettingsView extends StatelessWidget {
                       chevron: false,
                       toggleRow: true, onTap: onToggleWorkoutMap),
                 ]),
-                settingsGroup(c, l?.settingsGroupData ?? 'Data', [
+                settingsGroup(c, l?.settingsGroupData ?? 'Data', eyebrow: true, [
                   SetRow(LucideIcons.download, C.green,
                       l?.settingsExportBackupImportRowTitle ??
                           'Export, backup, import',
@@ -1021,7 +1021,7 @@ class MoreSettingsView extends StatelessWidget {
                               'fits you. Nothing leaves the device',
                       onTap: () => goto(c, const StepCalibrationScreen())),
                 ]),
-                settingsGroup(c, l?.settingsGroupPrivacy ?? 'Privacy', [
+                settingsGroup(c, l?.settingsGroupPrivacy ?? 'Privacy', eyebrow: true, [
                   SetRow(LucideIcons.bug, C.orange,
                       l?.settingsCrashReportsRowTitle ?? 'Crash reports',
                       sub: l?.settingsCrashReportsRowSub ??
@@ -1070,7 +1070,7 @@ class MoreSettingsView extends StatelessWidget {
                         value: updateChecks ? on : off,
                         toggleRow: true, onTap: onToggleUpdateChecks),
                 ]),
-                settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', [
+                settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', eyebrow: true, [
                   SetRow(LucideIcons.workflow, C.indigo,
                       l?.settingsTaskerShortcutsRowTitle ??
                           'Tasker and Shortcuts',
@@ -1085,7 +1085,7 @@ class MoreSettingsView extends StatelessWidget {
                 // How a non-WHOOP wearable's numbers are drawn. Developer
                 // only while every wearable is (rule R6).
                 if (devMode) wearableSettingsGroup(c),
-                settingsGroup(c, l?.settingsGroupAbout ?? 'About', [
+                settingsGroup(c, l?.settingsGroupAbout ?? 'About', eyebrow: true, [
                   if (version.isNotEmpty)
                     SetRow(LucideIcons.info, C.n500,
                         l?.settingsVersionRowTitle ?? 'Version',
@@ -1104,7 +1104,7 @@ class MoreSettingsView extends StatelessWidget {
                           mode: LaunchMode.externalApplication)),
                 ]),
                 if (devMode)
-                  settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', [
+                  settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', eyebrow: true, [
                     SetRow(LucideIcons.layoutGrid, C.purple,
                         l?.settingsComponentGalleryRowTitle ??
                             'Component gallery',

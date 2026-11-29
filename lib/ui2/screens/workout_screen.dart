@@ -154,9 +154,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               ...body,
               const HelpEntry(topic: GuideTopic.activity),
             ])
-              if (w is StartCard)
-                w
-              else
+              // Observatory: the start card is inset like every other card.
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: S.x4),
                     child: w),

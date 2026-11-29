@@ -137,8 +137,28 @@ class SetRow extends StatelessWidget {
 }
 
 /// A titled card of [SetRow]s, hairline-separated.
-Widget settingsGroup(BuildContext c, String title, List<Widget> rows) {
+Widget settingsGroup(BuildContext c, String title, List<Widget> rows,
+    {bool eyebrow = false}) {
   final p = P.of(c);
+  final card = Surface(
+    pad: const EdgeInsets.symmetric(horizontal: S.x4),
+    child: Column(children: [
+      for (var i = 0; i < rows.length; i++) ...[
+        rows[i],
+        if (i < rows.length - 1) Divider(color: p.line, height: 1),
+      ],
+    ]),
+  );
+  // Observatory Settings: spaced capitals over each group.
+  if (eyebrow) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(S.x3, S.x6, S.x3, S.x2),
+        child: Eyebrow(title, C.champagne),
+      ),
+      card,
+    ]);
+  }
   return Section(
     title,
     Surface(
@@ -190,7 +210,16 @@ class ProfileAvatar extends StatelessWidget {
         width: 40,
         height: 40,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: p.fill(accent)),
+        // Observatory: one glowing periwinkle orb on every tab.
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [p.fill(C.blue), p.fill(C.indigo)]),
+          border: Border.all(color: C.white.withValues(alpha: .35)),
+          boxShadow: p.dark ? O.glow(C.blue, a: .45, r: 16) : null,
+        ),
         child: initial.isEmpty
             ? Icon(LucideIcons.user, size: 18, color: p.inkOnFill)
             : ExcludeSemantics(

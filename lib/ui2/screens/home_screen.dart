@@ -2457,7 +2457,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 ),
               ]),
             ),
-            const Spacer(flex: 2),
+            // Observatory: a fixed rhythm from the top, as drawn in FigCraft.
+            const SizedBox(height: S.x8),
             // Observatory: the countdown on the left, Edge's three numbers
             // as stones on the right, then the half-circle sky.
             Flex(
@@ -2496,9 +2497,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ]),
             ]),
             SizedBox(
-                height: 190,
+                height: 192,
                 child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
-            const SizedBox(height: S.x4),
+            const SizedBox(height: S.x3),
             if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
             const SizedBox(height: S.x3),
             SukunFajrCard(

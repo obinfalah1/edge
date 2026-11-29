@@ -365,9 +365,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             [_mind, _recovery, _habitsTab, _medication, _cycle][tab](c),
           ],
         ])
-          if (w is StartCard)
-            w
-          else
+          // Observatory: the start card is inset like every other card.
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: S.x4),
                 child: w),

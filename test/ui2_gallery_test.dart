@@ -43,7 +43,7 @@ void main() {
     await tester.pumpWidget(_wrap(
         const MoreSettingsView(version: '0.9.26 (57)', devMode: false)));
     expect(find.text('Component gallery'), findsNothing);
-    expect(find.text('Developer'), findsNothing);
+    expect(find.text('DEVELOPER'), findsNothing);
     // …and the row that reveals it says nothing about what it does. (The
     // Settings hero card pushes it below the first screenful, so scroll.)
     await tester.scrollUntilVisible(find.text('Version'), 300,
@@ -60,9 +60,10 @@ void main() {
       devMode: true,
       onGallery: () => opened = true,
     )));
-    await tester.scrollUntilVisible(find.text('Developer'), 300,
+    // Settings group titles are spaced capitals now (Observatory).
+    await tester.scrollUntilVisible(find.text('DEVELOPER'), 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Developer'), findsOneWidget);
+    expect(find.text('DEVELOPER'), findsOneWidget);
     await tester.ensureVisible(find.text('Component gallery'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Component gallery'));
