@@ -365,7 +365,7 @@ class AlarmScreenView extends StatelessWidget {
                             children: [
                               Eyebrow(l?.alarmNextLabel ?? 'NEXT', O.ember),
                               Text(weekdayShortName(at.weekday, l),
-                                  style: FO.unit.copyWith(color: p.ink.withValues(alpha: .6))),
+                                  style: FO.mon.copyWith(color: p.ink.withValues(alpha: .6))),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
@@ -376,7 +376,7 @@ class AlarmScreenView extends StatelessWidget {
                                     Text(_clock(c, at), style: FO.big.copyWith(color: p.ink)),
                                     if (_meridiem(c, at) case final m?) ...[
                                       const SizedBox(width: S.x2),
-                                      Text(m, style: F.head.copyWith(color: p.ink3, fontWeight: FontWeight.w800)),
+                                      Text(m, style: FO.amLg.copyWith(color: p.ink3)),
                                     ],
                                   ],
                                 ),
@@ -802,13 +802,13 @@ class _DawnLine extends StatelessWidget {
     final p = P.of(c);
     final gap = buzz.difference(fajr).inMinutes;
     Widget stop(String name, String time, Color col, double d) => Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 40, child: Text(name, textAlign: TextAlign.end, style: FO.tab.copyWith(color: p.on(col)))),
+          SizedBox(width: 40, child: Text(name, textAlign: TextAlign.end, style: FO.tiny11.copyWith(color: p.on(col), fontWeight: FontWeight.w800))),
           const SizedBox(width: S.x2),
           Container(width: d, height: d, decoration: BoxDecoration(
               shape: BoxShape.circle, gradient: col == O.ember ? O.emberFill : null, color: col == O.ember ? null : col,
               boxShadow: O.glow(col, a: .9, r: 10))),
           const SizedBox(width: S.x2),
-          Text(time, style: FO.tab.copyWith(color: p.ink)),
+          Text(time, style: FO.tiny11.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
         ]);
     return ExcludeSemantics(
       child: SizedBox(

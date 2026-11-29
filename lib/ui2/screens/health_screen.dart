@@ -2024,9 +2024,9 @@ class _VitalHead extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(v.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+              style: FO.cardHead.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
           Text(v.sub, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: F.over.copyWith(color: p.ink3)),
+              style: FO.tileSub.copyWith(color: p.ink3)),
         ]),
       ),
     ]);
@@ -2055,7 +2055,7 @@ class _VitalHero extends StatelessWidget {
             const SizedBox(width: S.x1),
             Padding(
               padding: const EdgeInsets.only(bottom: S.x2),
-              child: Text(uiText(c, v.unit), style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+              child: Text(uiText(c, v.unit), style: FO.cardHead.copyWith(color: p.ink3)),
             ),
             const SizedBox(width: S.x4),
             if (pts.length >= 2)
@@ -2090,9 +2090,9 @@ class _VitalTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(v.value, style: FO.mid.copyWith(color: p.ink)),
+            child: Text(v.value, style: FO.vital.copyWith(color: p.ink)),
           ),
-          Text(uiText(c, v.unit), style: F.over.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+          Text(uiText(c, v.unit), style: FO.unitBold.copyWith(color: p.ink3)),
         ]),
       ),
     );

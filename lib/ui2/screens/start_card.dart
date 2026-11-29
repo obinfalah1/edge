@@ -146,7 +146,7 @@ class StartCard extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text('$count $noun', style: FO.pushed.copyWith(color: ink), maxLines: 1),
+                        child: Text('$count $noun', style: FO.startTitle.copyWith(color: ink), maxLines: 1),
                       ),
                       const SizedBox(height: S.x1),
                       Text(subText,

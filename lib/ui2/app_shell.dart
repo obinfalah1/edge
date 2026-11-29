@@ -334,7 +334,7 @@ class _Tab extends StatelessWidget {
     final p = P.of(c);
     // Sukun has one accent: every selected tab is champagne.
     // App Store: the selected tab tinted, the others in the label colour.
-    final ink = on ? p.on(C.champagne) : p.ink;
+    final ink = on ? (p.dark ? p.on(C.champagne) : O.goldInk) : p.ink;
     final label = domain.title(c);
     return Semantics(
       selected: on,

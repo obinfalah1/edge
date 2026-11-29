@@ -119,15 +119,23 @@ class SukunCountdown extends StatelessWidget {
     final ink = sky.ink;
     Widget unit(String s) => Padding(
         padding: const EdgeInsets.only(left: 4, right: S.x2),
-        child: Text(s, style: FO.unit.copyWith(color: ink.withValues(alpha: 0.55))));
-    final big = FO.giant.copyWith(color: ink);
+        child: Text(s, style: (h > 0 ? FO.unitSm : FO.unitLg).copyWith(color: ink.withValues(alpha: h > 0 ? 0.5 : 0.55))));
+    // FigCraft: one number at 168 pt; hours and minutes at 132 pt, set 24 pt
+    // lower in the same 176 pt band, so the line under it never moves.
+    final big = (h > 0 ? FO.giantSm : FO.giant).copyWith(color: ink);
     return Semantics(
       label: '$prayer in $h hours $m minutes',
       child: ExcludeSemantics(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${prayer.toUpperCase()} IN',
               style: F.eyebrow.copyWith(color: sky.accent, fontWeight: FontWeight.w700)),
-          ConstrainedBox(
+          // FigCraft sets the numerals 6 pt left of the text column, so the
+          // glyphs (not their box) line up with FAJR IN.
+          Container(
+            height: MediaQuery.sizeOf(c).height < 840 ? null : 176,
+            alignment: Alignment.topLeft,
+            padding: EdgeInsets.only(top: h > 0 && MediaQuery.sizeOf(c).height >= 840 ? 24 : 0),
+            child: Transform.translate(offset: const Offset(-6, 0), child: ConstrainedBox(
             // A short phone gets a shorter number, so the page still fits.
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height < 840 ? 124 : double.infinity),
             child: FittedBox(
@@ -149,10 +157,10 @@ class SukunCountdown extends StatelessWidget {
                 ],
               ],
             ),
-          )),
+          )))),
           Text(
               'at ${TimeOfDay.fromDateTime(at).format(c)}${note == null ? '' : '  ·  $note'}',
-              style: F.body.copyWith(color: ink.withValues(alpha: 0.72), fontWeight: FontWeight.w600)),
+              style: F.body.copyWith(color: ink.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -386,18 +394,17 @@ class SukunPrayerStrip extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: name == next
-                      ? BoxDecoration(gradient: O.gold, borderRadius: R.rLg, boxShadow: O.glow(C.champagne, a: .45, r: 18))
+                      ? BoxDecoration(gradient: O.gold, borderRadius: O.r20, boxShadow: O.glow(C.champagne, a: .45, r: 18))
                       : null,
                   child: Column(children: [
                     Text(name,
                         maxLines: 1,
-                        style: F.cap.copyWith(
-                            color: name == next ? O.onGold : ink.withValues(alpha: 0.82),
-                            fontWeight: FontWeight.w700)),
+                        style: FO.railName.copyWith(
+                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.62 : 0.82))),
                     const SizedBox(height: 2),
                     Text(_hm(t),
-                        style: F.time.copyWith(
-                            color: name == next ? O.onGold : ink.withValues(alpha: 0.82))),
+                        style: FO.railTime.copyWith(
+                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.62 : 0.82))),
                   ]),
                 ),
               ),
@@ -405,6 +412,13 @@ class SukunPrayerStrip extends StatelessWidget {
           ),
       ]),
     );
+  }
+
+  /// FigCraft dims the prayers already gone today (before the next one).
+  bool _past(String name) {
+    final names = [for (final (n, _) in day.prayers) n];
+    final i = names.indexOf(name), j = next == null ? -1 : names.indexOf(next!);
+    return j > 0 && i >= 0 && i < j;
   }
 
   static String hm(DateTime t) => _hm(t);
@@ -473,7 +487,7 @@ class SukunFajrCard extends StatelessWidget {
     return SukunGlass(
       sky: sky,
       tint: O.ember,
-      pad: const EdgeInsets.fromLTRB(S.x3, S.x3, S.x4, S.x3),
+      pad: const EdgeInsets.fromLTRB(S.x3, 10, 6, S.x2),
       onTap: onTap,
       semanticLabel: 'Fajr alarm, $status${when == null ? '' : ', ${TimeOfDay.fromDateTime(when).format(c)}'}',
       child: ExcludeSemantics(
@@ -488,15 +502,15 @@ class SukunFajrCard extends StatelessWidget {
     final time = enabled && when != null
         ? Column(crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
             Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(SukunPrayerStrip._hm(when), style: FO.mid.copyWith(color: ink)),
+              Text(SukunPrayerStrip._hm(when), style: FO.cardTime.copyWith(color: ink)),
               const SizedBox(width: 3),
               Text(when.hour < 12 ? 'AM' : 'PM', style: F.over.copyWith(color: ink.withValues(alpha: 0.6), fontWeight: FontWeight.w700)),
             ]),
-            Text(tomorrow ? 'Tomorrow' : 'Today', style: F.over.copyWith(color: ink.withValues(alpha: 0.55), fontWeight: FontWeight.w700)),
+            Text(tomorrow ? 'Tomorrow' : 'Today', style: FO.tiny11.copyWith(color: ink.withValues(alpha: 0.5))),
           ])
         : null;
     final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Fajr alarm', style: F.t2.copyWith(color: ink)),
+      Text('Fajr alarm', style: FO.cardTitle.copyWith(color: ink)),
       const SizedBox(height: 2),
       Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Container(
@@ -508,7 +522,7 @@ class SukunFajrCard extends StatelessWidget {
               boxShadow: enabled && onBand ? O.glow(C.green, a: .8, r: 6) : null),
         ),
         const SizedBox(width: S.x2),
-        Flexible(child: Text(status, style: F.cap.copyWith(color: ink.withValues(alpha: 0.66), fontWeight: FontWeight.w600))),
+        Flexible(child: Text(status, style: FO.small.copyWith(color: ink.withValues(alpha: 0.62)))),
       ]),
       if (stacked && time != null) ...[
         const SizedBox(height: S.x2),
@@ -553,8 +567,8 @@ class SukunHeader extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
-              style: F.head.copyWith(color: ink.withValues(alpha: 0.85), fontWeight: FontWeight.w400)),
-          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent)),
+              style: FO.date.copyWith(color: ink.withValues(alpha: 0.78))),
+          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent, fontStyle: FontStyle.italic)),
           if (battery != null) ...[const SizedBox(height: S.x1), battery!],
         ]),
       ),
@@ -775,7 +789,7 @@ class SukunVitals extends StatelessWidget {
           onTap: it.onTap,
           semanticLabel: it.value == null ? '${it.label}, no reading yet' : '${it.label} ${it.value}',
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: S.x1),
+            padding: const EdgeInsets.only(bottom: S.x3),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               GlowRing(
                 value: it.fraction ?? 0,
@@ -788,7 +802,7 @@ class SukunVitals extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Padding(
                           padding: const EdgeInsets.all(5),
-                          child: Text(it.value!, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w700)),
+                          child: Text(it.value!, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800)),
                         ),
                       ),
               ),

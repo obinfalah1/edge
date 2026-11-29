@@ -129,9 +129,9 @@ class SkyState {
 class SkyModel {
   SkyModel._();
 
-  static const darkInk = Color(0xFF0E2328);
-  static const lightInk = Color(0xFFF3ECDF);
-  static const champagne = Color(0xFFE6C994);
+  static const darkInk = Color(0xFF1B2233); // Observatory ink
+  static const lightInk = Color(0xFFF3EDE2); // Observatory pearl
+  static const champagne = Color(0xFFE8CFA0); // Observatory champagne
   static const bronze = Color(0xFF86652B);
 
   static const _light = {

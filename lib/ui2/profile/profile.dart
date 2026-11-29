@@ -106,7 +106,7 @@ class SetRow extends StatelessWidget {
                     style: F.cap.copyWith(
                         color: p.ink3, fontWeight: FontWeight.w600)),
               if (sub.isNotEmpty)
-                Text(sub, style: F.over.copyWith(color: p.ink3)),
+                Text(sub, style: FO.rowSub.copyWith(color: p.ink3)),
             ]),
           ),
           // THE ROW RULE (see MetricRow): the title is the only flexible part,
@@ -124,7 +124,7 @@ class SetRow extends StatelessWidget {
             ObsSwitch(value == (l?.stateOn ?? 'On'), color: color == C.orange || color == C.yellow || color == O.ember ? O.ember : C.green),
           ] else if (trailing == null && value.isNotEmpty && !bigText(c)) ...[
             const SizedBox(width: S.x2),
-            Text(value, style: F.cap.copyWith(color: p.ink3)),
+            Text(value, style: FO.rowValue.copyWith(color: p.ink3)),
           ],
           if (trailing == null && chevron && !danger && !isSwitch) ...[
             const SizedBox(width: S.x2),

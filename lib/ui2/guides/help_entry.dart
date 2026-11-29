@@ -23,7 +23,7 @@ class HelpEntry extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: P.of(context).ink3,
           minimumSize: const Size(0, 48),
-          textStyle: F.cap,
+          textStyle: F.cap.copyWith(fontWeight: FontWeight.w600),
         ),
         onPressed: () {
           final band = bandGenerationOf(context.read<AppState>().paired);

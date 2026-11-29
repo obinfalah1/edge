@@ -1663,7 +1663,7 @@ class _CaptionSpec {
   factory _CaptionSpec.of(BuildContext c, Color color, TextAlign align,
       int? maxLines) {
     final d = DefaultTextStyle.of(c);
-    var st = d.style.merge(F.cap.copyWith(color: color));
+    var st = d.style.merge(FO.tileSub.copyWith(color: color));
     if (MediaQuery.boldTextOf(c)) {
       st = st.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
@@ -1722,7 +1722,7 @@ class _RingText extends StatelessWidget {
         Text(
           presentationText(AppLocalizations.of(c), r.value),
           style: r.measured
-              ? F.n24.copyWith(color: r.provisional ? p.ink3 : p.ink)
+              ? FO.ringValue.copyWith(color: r.provisional ? p.ink3 : p.ink)
               : F.body.copyWith(color: p.ink2),
           textAlign: align,
         ),
@@ -2442,8 +2442,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             return '${mins ~/ 60}h${(mins % 60).toString().padLeft(2, '0')}';
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: S.x3),
-            SukunHeader(
+            const SizedBox(height: S.x1),
+            // FigCraft: the page's text sits 24 pt in, its cards 16 pt.
+            Padding(padding: const EdgeInsets.only(left: S.x2, right: S.x1), child: SukunHeader(
               sky: sky,
               now: now,
               hijri: day?.hijriText,
@@ -2458,13 +2459,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   onTap: () => openProfile(c),
                 ),
               ]),
-            ),
+            )),
             // Observatory: a fixed rhythm from the top, as drawn in FigCraft;
             // tighter on a short phone so the Fajr card clears the tab bar.
-            SizedBox(height: MediaQuery.sizeOf(c).height < 840 ? S.x2 : S.x8),
+            SizedBox(height: MediaQuery.sizeOf(c).height < 840 ? S.x2 : 42),
             // Observatory: the countdown on the left, Edge's three numbers
             // as stones on the right, then the half-circle sky.
-            Flex(
+            Padding(padding: const EdgeInsets.only(left: S.x2, right: 14), child: Flex(
                 direction: bigText(c) ? Axis.vertical : Axis.horizontal,
                 crossAxisAlignment: bigText(c) ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
                 children: [
@@ -2498,9 +2499,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                         : d!.sleepMin.value! / d.sleepNeedMin.value!,
                     color: C.blue, onTap: () => go(c, const SleepDetail())),
               ]),
-            ]),
+            ])),
             SizedBox(
-                height: MediaQuery.sizeOf(c).height < 840 ? 140 : 192,
+                height: MediaQuery.sizeOf(c).height < 840 ? 140 : 191,
                 child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
             const SizedBox(height: S.x3),
             if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
@@ -2514,15 +2515,17 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               offset: app.fajrAlarm.offsetMinutes,
               onTap: () => go(c, const AlarmScreen()),
             ),
-            const Spacer(),
-            const SizedBox(height: S.x2),
-            Center(
+            // FigCraft: "Your day" sits right under the Fajr card (its 44 pt
+            // tap target overlaps the card's last few points); the rest of the
+            // page is open sky.
+            Transform.translate(offset: const Offset(0, -4), child: Center(
               child: SukunMoreHint(
                 sky: sky,
                 label: 'Your day',
                 onTap: () => go(c, const HomeScreen(details: true)),
               ),
-            ),
+            )),
+            const Spacer(),
             const SizedBox(height: S.x4),
           ]);
         },
@@ -3257,17 +3260,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(kind, style: F.over.copyWith(color: p.ink3)),
+                  Text(kind, style: FO.rowSub.copyWith(color: p.ink3)),
                   const SizedBox(height: 2),
-                  Text(title, style: F.body.copyWith(color: p.ink)),
+                  Text(title, style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
                 ]),
           ),
           const SizedBox(width: S.x2),
           Text(meta,
               textAlign: TextAlign.right,
-              style: F.cap.copyWith(
-                  color: done ? p.on(C.green) : p.ink3,
-                  fontWeight: done ? FontWeight.w600 : FontWeight.w400)),
+              style: FO.rowValue.copyWith(color: done ? p.on(C.green) : p.ink3)),
         ]),
       );
 }

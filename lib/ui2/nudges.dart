@@ -139,9 +139,9 @@ class _AskCard extends StatelessWidget {
                   children: [
                     Text(title,
                         style: F.body.copyWith(
-                            color: p.ink, fontWeight: FontWeight.w600)),
+                            color: p.ink, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text(body, style: F.over.copyWith(color: p.ink3)),
+                    Text(body, style: FO.cardBody.copyWith(color: p.ink3)),
                   ]),
             ),
             const SizedBox(width: S.x2),
@@ -172,8 +172,8 @@ class _AskCard extends StatelessWidget {
               onTap: () => onSilence(ask),
               semanticLabel: l?.nudgeDontShowAgain ?? "Don't show this again",
               child: Text(l?.nudgeDontShowAgain ?? "Don't show this again",
-                  style: F.over.copyWith(
-                      color: p.ink3, decoration: TextDecoration.underline)),
+                  style: FO.tileSub.copyWith(
+                      color: p.ink3.withValues(alpha: .75), decoration: TextDecoration.underline)),
             ),
           ),
         ]),

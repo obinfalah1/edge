@@ -158,13 +158,13 @@ class P {
   Color get shadow => dark ? const Color(0xFF000000) : C.n900;
 
   Color get ink => dark ? const Color(0xFFF3EDE2) : const Color(0xFF1B2233);
-  Color get ink2 => dark ? const Color(0xFFBDB9B1) : const Color(0xFF414A5C);
+  Color get ink2 => dark ? const Color(0xFF9E9B98) : const Color(0xFF414A5C); // FigCraft: pearl @ 62 %
 
   /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
   /// (light theme) / lightest (dark theme) surface it can sit on — so it is
   /// legible on every surface, not just the one it was eyeballed against.
   /// The values it replaces measured 4.34:1 and 3.21:1 respectively.
-  Color get ink3 => dark ? const Color(0xFF9C9DA6) : const Color(0xFF59606E);
+  Color get ink3 => dark ? const Color(0xFF8A8885) : const Color(0xFF59606E); // FigCraft: pearl @ 52 %
 
   /// The ink that goes on top of a [fill]. White by construction — [fill]
   /// darkens the accent until white clears AA on it.
@@ -384,7 +384,7 @@ class F {
       fontWeight: FontWeight.w400, fontFeatures: _tab);
   /// Small spaced capitals over a section (FAJR, LAST NIGHT).
   static const eyebrow = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12, height: 16 / 12,
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 14 / 11,
       fontWeight: FontWeight.w600, letterSpacing: 2.2);
   static const n17 = TextStyle(
       fontFamily: _f,
@@ -584,7 +584,7 @@ class O {
   static const star = Color(0xFFFFFFFF);
   static const starGlow = Color(0xFFBFD4FF);
   static const clear = Color(0x00000000);
-  static const lightGlassFill = Color(0xB8FFFFFF);
+  static const lightGlassFill = Color(0x9EFFFFFF);
   static const lightGlassRim = Color(0xFFFFFFFF);
   static const lightGlassEdge = Color(0x1A1B2233);
   /// The selected tab's pill: white 12 % by night, ink 7 % by day.
@@ -598,6 +598,8 @@ class O {
   static const waterTop = Color(0xEB1A1830);
   static const waterBottom = Color(0xF5080A14);
   static const tabPillLight = Color(0x141B2233);
+  /// The selected tab by day (FigCraft #B07A2E).
+  static const goldInk = Color(0xFFB07A2E);
   /// The Awake lane: a pale rose, the lightest of the four sleep lanes.
   static const awake = Color(0xFFFFC9D6);
 
@@ -614,6 +616,7 @@ class O {
   static const rimMid = Color(0x0FFFFFFF);
   static const rimBottom = Color(0x1FFFFFFF);
 
+  static const r20 = BorderRadius.all(Radius.circular(20));
   static const r22 = BorderRadius.all(Radius.circular(22));
   static const r26 = BorderRadius.all(Radius.circular(26));
   static const r30 = BorderRadius.all(Radius.circular(30));
@@ -709,15 +712,15 @@ class FO {
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 22, height: 26 / 22);
   static const giant = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 144)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 164, height: 1.05,
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 168, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -7, fontFeatures: _tab);
   static const big = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 112)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 104, height: 1.05,
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 112, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -4, fontFeatures: _tab);
   static const large = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 56)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 52, height: 1.1,
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 56, height: 1.1,
       fontWeight: FontWeight.w300, letterSpacing: -1, fontFeatures: _tab);
   static const mid = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
@@ -728,6 +731,85 @@ class FO {
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1,
       fontStyle: FontStyle.italic);
   static const ui = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope']);
+  /// Today, as drawn in FigCraft: the date line, the countdown unit, the
+  /// prayer names and times, the Fajr card's title and time.
+  static const date = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600);
+  static const unitLg = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 1, fontStyle: FontStyle.italic);
+  /// The h / m beside a two-part countdown (FigCraft: 28, italic, medium).
+  static const unitSm = TextStyle(
+      fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 28)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 28, height: 1,
+      fontWeight: FontWeight.w500, fontStyle: FontStyle.italic);
+  /// A two-part countdown's numerals (FigCraft: 132).
+  static const giantSm = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 132)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 132, height: 1.05,
+      fontWeight: FontWeight.w300, letterSpacing: -6, fontFeatures: _tab);
+  static const railName = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700);
+  static const railTime = TextStyle(
+      fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 17)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 17, height: 22 / 17,
+      fontWeight: FontWeight.w500, fontFeatures: _tab);
+  static const cardTitle = TextStyle(
+      fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 19)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 19, height: 24 / 19, fontWeight: FontWeight.w500);
+  static const cardTime = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 30)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 34 / 30, fontFeatures: _tab);
+  // The FigCraft component scale.
+  static const rowValue = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600);
+  static const rowSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500);
+  static const cardHead = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w700);
+  static const cardBody = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12.5, height: 18 / 12.5, fontWeight: FontWeight.w500);
+  static const tileLabel = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12.5, height: 18 / 12.5, fontWeight: FontWeight.w700);
+  static const tileSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 11.5, height: 16 / 11.5, fontWeight: FontWeight.w600);
+  static const unitBold = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700);
+  static const button = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 14.5, height: 20 / 14.5, fontWeight: FontWeight.w800);
+  static const buttonSoft = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w800);
+  static const chip = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w800);
+  static const chartTitle = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700);
+  static const axis = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 10.5, height: 14 / 10.5, fontWeight: FontWeight.w700);
+  static const tile = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 40 / 34, fontFeatures: _tab);
+  static const ringValue = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 26)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 26, height: 32 / 26, fontFeatures: _tab);
+  static const vital = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 44)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 44, height: 50 / 44,
+      fontWeight: FontWeight.w300, fontFeatures: _tab);
+  static const heroTitle = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 24)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 24, height: 30 / 24);
+  static const mon = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 36)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36, fontStyle: FontStyle.italic);
+  static const amLg = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 18, height: 22 / 18, fontWeight: FontWeight.w800);
+  static const startTitle = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 36)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36);
+  static const small = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w600);
+  static const tiny11 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 11, height: 14 / 11, fontWeight: FontWeight.w700);
   static const tiny = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 10.5,
       height: 14 / 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);

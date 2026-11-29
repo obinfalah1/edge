@@ -773,8 +773,8 @@ class _NightBeads extends StatelessWidget {
                     ),
                     const SizedBox(height: S.x2),
                     Text(l?.homeCalibrating ?? 'Learning your usual',
-                        style: F.cap.copyWith(color: p.on(C.green), fontWeight: FontWeight.w700)),
-                    Text(l?.homeCalibratingNights(have, need) ?? '$have of $need nights', style: F.over.copyWith(color: p.ink3)),
+                        style: FO.cardHead.copyWith(color: p.on(C.green))),
+                    Text(l?.homeCalibratingNights(have, need) ?? '$have of $need nights', style: FO.small.copyWith(color: p.ink3)),
                   ]),
                 ),
               ]);

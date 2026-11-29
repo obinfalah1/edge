@@ -473,7 +473,7 @@ class ChartPanel extends StatelessWidget {
                 key: noteKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: F.over.copyWith(color: p.ink3),
+                style: FO.tiny.copyWith(color: p.ink3),
               ),
             ),
           ],
@@ -881,7 +881,7 @@ class SignalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: F.cap.copyWith(color: p.ink2),
+                  style: FO.tileLabel.copyWith(color: p.ink2),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -897,14 +897,14 @@ class SignalCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   value,
-                  style: F.n24.copyWith(color: p.ink),
+                  style: FO.tile.copyWith(color: p.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (unit.isNotEmpty) ...[
                 const SizedBox(width: S.x1),
-                Text(uiText(c, unit), style: F.cap.copyWith(color: p.ink3)),
+                Text(uiText(c, unit), style: FO.unitBold.copyWith(color: p.ink3)),
               ],
             ],
           ),
@@ -912,7 +912,7 @@ class SignalCard extends StatelessWidget {
             const SizedBox(height: S.x1),
             Text(
               sub,
-              style: F.over.copyWith(color: p.ink3),
+              style: FO.tileSub.copyWith(color: p.ink3),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1372,7 +1372,7 @@ class _Cta extends StatelessWidget {
       Flexible(
         child: Text(
           label,
-          style: F.cap.copyWith(color: color, fontWeight: FontWeight.w600),
+          style: FO.chip.copyWith(color: color),
         ),
       ),
       if (arrow) ...[
@@ -1413,7 +1413,7 @@ class ActionCard extends StatelessWidget {
       decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
       child: Text(
         cta,
-        style: F.cap.copyWith(color: p.inkOnFill, fontWeight: FontWeight.w600),
+        style: FO.chip.copyWith(color: p.inkOnFill),
       ),
     );
     final head = Row(
@@ -1434,10 +1434,10 @@ class ActionCard extends StatelessWidget {
                 title,
                 style: F.body.copyWith(
                   color: p.ink,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              Text(meta, style: F.cap.copyWith(color: p.ink3)),
+              Text(meta, style: FO.rowSub.copyWith(color: p.ink3)),
             ],
           ),
         ),
@@ -1632,10 +1632,7 @@ class StatusCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   uiText(c, what),
-                  style: F.body.copyWith(
-                    color: p.ink2,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: FO.cardHead.copyWith(color: p.ink),
                 ),
               ),
             ],
@@ -1648,7 +1645,7 @@ class StatusCard extends StatelessWidget {
             const SizedBox(height: S.x2),
             Text(
               presentationText(AppLocalizations.of(c), why),
-              style: F.cap.copyWith(color: p.ink3, height: 1.5),
+              style: FO.cardBody.copyWith(color: p.ink3),
             ),
           ],
           if (fix.isNotEmpty) ...[
@@ -2573,7 +2570,7 @@ class _SubTabsState extends State<SubTabs> {
                   items[i],
                   style: F.cap.copyWith(
                     color: on ? (p.dark ? O.ink0 : p.inkOnFill) : p.ink2,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                       ),
@@ -2709,7 +2706,7 @@ class BigButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                style: F.head.copyWith(color: ink),
+                style: (soft ? FO.buttonSoft : FO.button).copyWith(color: ink),
                 textAlign: TextAlign.center,
                 maxLines: 2,
               ),
@@ -2896,13 +2893,13 @@ class ChartFrame extends StatelessWidget {
   Widget _header(BuildContext c, P p, bool stacked) {
     final name = Text(
       title,
-      style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w600),
+      style: FO.chartTitle.copyWith(color: p.ink),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
     final measure = Text(
       uiText(c, unit),
-      style: F.over.copyWith(color: p.ink3),
+      style: FO.axis.copyWith(color: p.ink3),
     );
     if (!stacked) {
       return Row(
@@ -2928,7 +2925,7 @@ class ChartFrame extends StatelessWidget {
     // ink3 is the muted token that is *solved* to 4.5:1 on every surface — the
     // axis is the smallest type on the card, so it gets the floor, not a
     // lighter grey chosen by eye.
-    final tick = F.over.copyWith(color: p.ink3);
+    final tick = FO.axis.copyWith(color: p.ink3);
 
     final a = empty == null ? yAxis : null;
     var labels = const <String>[];

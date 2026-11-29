@@ -2269,16 +2269,16 @@ class _SettingsHero extends StatelessWidget {
           const SizedBox(width: S.x4),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Edge', style: F.t1.copyWith(color: p.ink)),
+              Text('Edge', style: FO.heroTitle.copyWith(color: p.ink)),
               if (version.isNotEmpty)
-                Text(version, style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+                Text(version, style: FO.tileLabel.copyWith(color: p.ink3)),
               if (battery != null) ...[
                 const SizedBox(height: S.x1),
                 Row(children: [
                   GlowRing(value: battery.$1 / 100, color: C.green, size: 16, thick: .24),
                   const SizedBox(width: S.x2),
                   Text('Band ${battery.$1.round()}%${battery.$2 ? ' · charging' : ''}',
-                      style: F.cap.copyWith(color: p.on(C.green), fontWeight: FontWeight.w800)),
+                      style: FO.small.copyWith(color: p.on(C.green), fontWeight: FontWeight.w800)),
                 ]),
               ],
             ]),

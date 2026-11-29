@@ -972,7 +972,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final mins = tst?.round();
     Widget unit(String u) => Padding(
         padding: const EdgeInsets.only(left: 3, right: S.x2),
-        child: Text(u, style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5))));
+        child: Text(u, style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .5))));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: S.x1),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1011,7 +1011,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                         child: Padding(
                           padding: const EdgeInsets.all(S.x2),
                           child: Text(_pct(eff * 100),
-                              style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                              style: FO.cardHead.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
                         ),
                       ),
                     ),
@@ -1023,7 +1023,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                                   ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
                                   : (l?.sleepDetailAsleep ?? 'ASLEEP'))
                               .toUpperCase(),
-                          style: FO.tiny.copyWith(color: p.on(C.blue))),
+                          style: FO.micro.copyWith(color: p.on(C.blue))),
                     ),
                   ]),
                 );
@@ -1052,7 +1052,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             const SizedBox(width: S.x2),
             Flexible(
               child: Text('$from  →  $to',
-                  style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+                  style: FO.chartTitle.copyWith(color: p.ink)),
             ),
           ]),
         ],
@@ -2865,9 +2865,9 @@ class _Chip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 13, color: ink),
         const SizedBox(width: S.x1),
-        Flexible(child: Text(label, style: F.over.copyWith(color: ink, fontWeight: FontWeight.w700))),
+        Flexible(child: Text(label, style: FO.unitBold.copyWith(color: ink))),
         const SizedBox(width: S.x1),
-        Flexible(child: Text(value, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800))),
+        Flexible(child: Text(value, style: FO.unitBold.copyWith(color: ink))),
       ]),
     );
   }

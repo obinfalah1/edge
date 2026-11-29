@@ -243,7 +243,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               final done = d.weekDays.contains(i);
               return Expanded(
                 child: Column(children: [
-                  Text(days[i], style: F.over.copyWith(color: p.ink3)),
+                  Text(days[i], style: FO.tiny11.copyWith(color: p.ink3, fontWeight: FontWeight.w800)),
                   const SizedBox(height: S.x2),
                   Container(
                     width: 30,
@@ -1056,7 +1056,7 @@ class WorkoutQuickTile extends StatelessWidget {
           const SizedBox(height: S.x2),
           Text(
             a.displayName(c),
-            style: F.over.copyWith(color: p.ink2),
+            style: FO.small.copyWith(color: p.ink, fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
         ],

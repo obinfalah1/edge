@@ -201,7 +201,7 @@ class GoldButton extends StatelessWidget {
           Flexible(
               child: Text(label,
                   textAlign: TextAlign.center,
-                  style: F.head.copyWith(color: ink, fontWeight: FontWeight.w800),
+                  style: FO.button.copyWith(color: ink),
                   maxLines: 2)),
         ]),
       ),
