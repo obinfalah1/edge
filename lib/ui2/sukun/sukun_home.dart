@@ -488,7 +488,7 @@ class SukunHeader extends StatelessWidget {
           if (battery != null) ...[const SizedBox(height: S.x1), battery!],
         ]),
       ),
-      if (trailing != null) trailing!,
+      ?trailing,
     ]);
   }
 }

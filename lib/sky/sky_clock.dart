@@ -24,16 +24,16 @@ class SkyClock extends ChangeNotifier {
   DateTime get now => fixedNow ?? DateTime.now();
 
   @override
-  void addListener(VoidCallback l) {
-    super.addListener(l);
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
     if (_listeners++ == 0 && fixedNow == null) {
       _timer = Timer.periodic(const Duration(seconds: 20), (_) => notifyListeners());
     }
   }
 
   @override
-  void removeListener(VoidCallback l) {
-    super.removeListener(l);
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
     if (--_listeners == 0) {
       _timer?.cancel();
       _timer = null;
