@@ -93,85 +93,77 @@ class StartCard extends StatelessWidget {
     final subText = sub ?? (l?.startCardDefaultSub ?? 'Pick one and go');
     // No side radius when bleeding — a rounded corner against the screen edge
     // reads as a card that failed to fit.
+    // Observatory: a glowing sunset card in the tab's own colour, with the
+    // count as a big serif watermark and a dark play button.
+    const ink = O.onEmber;
     final card = Pressable(
       onTap: onTap,
       semanticLabel: label.toLowerCase(),
-      child: GuideBox(card: true, child: ClipRect(
+      child: GuideBox(card: true, child: Container(
+        decoration: BoxDecoration(
+          borderRadius: R.rXxl,
+          boxShadow: O.glow(accent, a: p.dark ? .45 : .25, r: 36),
+        ),
+        child: ClipRRect(
+        borderRadius: R.rXxl,
         child: Container(
           // A FLOOR, not a fixed height, so the copy can grow.
-          constraints: const BoxConstraints(minHeight: 190),
+          constraints: const BoxConstraints(minHeight: 200),
           decoration: BoxDecoration(
             gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: p.dark
-                    ? [
-                        Color.lerp(C.n900, deep, .55)!,
-                        Color.lerp(C.n900, accent, .70)!,
-                      ]
-                    : [
-                        Color.lerp(accent, C.n900, .28)!,
-                        p.fill(accent),
-                      ]),
-            boxShadow: p.el(3),
+                colors: [
+                  Color.lerp(accent, C.white, .12)!,
+                  Color.lerp(accent, O.ember, .55)!,
+                  Color.lerp(deep, C.red, .5)!,
+                ],
+                stops: const [0, .55, 1]),
           ),
-          // IntrinsicHeight: in a scrolling page the height is unbounded and
-          // the Spacer below would assert; this gives the Column the height
-          // its own copy needs (never under the 190 floor above).
-          child: IntrinsicHeight(
-           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x2, S.x4),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label,
-                            style: F.over.copyWith(
-                                color: C.white.withValues(alpha: .75))),
-                        // No Spacer here: in the tabs' ListView this Column's height
-                        // is unbounded, and a Spacer there asserts in debug ("non-zero
-                        // flex but unbounded height") while release lays it out as 0.
-                        // Removing it keeps the shipped layout exactly.
-                        Text('$count $noun',
-                            style: F.t2.copyWith(color: C.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: S.x1),
-                        Text(subText,
-                            style: F.cap.copyWith(
-                                color: C.white.withValues(alpha: .8)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: S.x3),
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                              color: C.white, shape: BoxShape.circle),
-                          child: Icon(LucideIcons.play,
-                              size: 22, color: p.fill(accent)),
-                        ),
-                      ]),
-                ),
+          child: Stack(children: [
+            // The sheen and the watermark: decoration only.
+            Positioned(
+              right: -S.x2,
+              bottom: -S.x6,
+              child: ExcludeSemantics(
+                child: Text('$count',
+                    style: FO.giant.copyWith(color: C.white.withValues(alpha: .16))),
               ),
-              // Bottom right, standing on the base of the card. Decoration
-              // only: no semantics, no hit test, and the one thing here allowed
-              // to be cut off by the edge — which is what the ClipRect is for.
-              ExcludeSemantics(
-                child: IgnorePointer(
-                  child: Image.asset('assets/images/$asset',
-                      height: mascotHeight,
-                      filterQuality: FilterQuality.medium),
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x4, S.x4),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label,
+                          style: F.eyebrow.copyWith(color: ink.withValues(alpha: .7), fontWeight: FontWeight.w700)),
+                      const SizedBox(height: S.x1),
+                      Text('$count $noun',
+                          style: FO.pushed.copyWith(color: ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: S.x1),
+                      Text(subText,
+                          style: F.body.copyWith(color: ink.withValues(alpha: .72), fontWeight: FontWeight.w700),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: S.x10),
+                    ]),
+                  ),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                        color: ink, shape: BoxShape.circle, boxShadow: O.glow(ink, a: .35, r: 20)),
+                    child: Icon(LucideIcons.play, size: 26, color: Color.lerp(accent, C.white, .2)),
+                  ),
+                ]),
               ),
-            ],
-           ),
-          ),
+            ),
+          ]),
         ),
-      )),
+      ))),
     );
 
     return card;

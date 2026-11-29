@@ -352,21 +352,46 @@ class AlarmScreenView extends StatelessWidget {
                   const SizedBox(height: S.x3),
                 ],
                 if (at != null) ...[
-                  Surface(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l?.alarmNextLabel ?? 'NEXT',
-                              style: F.over.copyWith(color: p.ink3)),
-                          const SizedBox(height: S.x1),
-                          Text(_dayAndTime(c, at),
-                              style: F.n48.copyWith(color: p.ink)),
-                          Text(_whichDay(c, at, now ?? DateTime.now()),
-                              style: F.cap.copyWith(color: p.ink2)),
-                          const SizedBox(height: S.x3),
-                          Pill(_localizedStateLabel(c, state), _stateColor(state),
-                              icon: _stateIcon(state)),
-                        ]),
+                  // Observatory: the next alarm lit like dawn, with the
+                  // Fajr → buzz timeline when this alarm is the Fajr one.
+                  Glass(
+                    tint: O.ember,
+                    radius: R.rXxl,
+                    pad: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x4, S.x5),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Eyebrow(l?.alarmNextLabel ?? 'NEXT', O.ember),
+                              Text(weekdayShortName(at.weekday, l),
+                                  style: FO.unit.copyWith(color: p.ink.withValues(alpha: .6))),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(_clock(c, at), style: FO.big.copyWith(color: p.ink)),
+                                    if (_meridiem(c, at) case final m?) ...[
+                                      const SizedBox(width: S.x2),
+                                      Text(m, style: F.head.copyWith(color: p.ink3, fontWeight: FontWeight.w800)),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Text(_whichDay(c, at, now ?? DateTime.now()),
+                                  style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: S.x2),
+                              Pill(_localizedStateLabel(c, state), _stateColor(state),
+                                  icon: _stateIcon(state)),
+                            ]),
+                      ),
+                      if (fajrPrayer != null && fajrNext != null &&
+                          fajrNext!.difference(at).inMinutes.abs() < 2)
+                        _DawnLine(fajr: fajrPrayer!, buzz: fajrNext!),
+                    ]),
                   ),
                   if (_stateDetail(c, state) case final detail?) ...[
                     const SizedBox(height: S.x3),
@@ -397,6 +422,7 @@ class AlarmScreenView extends StatelessWidget {
                               ? (l?.stateOn ?? 'On')
                               : (l?.stateOff ?? 'Off'),
                           chevron: false,
+            toggleRow: true,
                           onTap: () => _run(
                               c,
                               onToggleDay == null
@@ -476,6 +502,7 @@ class AlarmScreenView extends StatelessWidget {
         SetRow(LucideIcons.sunrise, C.yellow, _fajrText('Fajr alarm'),
             value: f.enabled ? (l?.stateOn ?? 'On') : (l?.stateOff ?? 'Off'),
             chevron: false,
+            toggleRow: true,
             onTap: () => _run(c, () => set(on: !f.enabled),
                 f.enabled
                     ? _fajrText('Fajr alarm off')
@@ -495,6 +522,7 @@ class AlarmScreenView extends StatelessWidget {
           SetRow(LucideIcons.bellRing, C.yellow, _fajrText('Long buzz'),
               value: f.longBuzz ? (l?.stateOn ?? 'On') : (l?.stateOff ?? 'Off'),
               chevron: false,
+            toggleRow: true,
               onTap: () => _run(c, () => set(long: !f.longBuzz),
                   f.longBuzz
                       ? _fajrText('Long buzz off: only the buzzes below')
@@ -527,10 +555,9 @@ class AlarmScreenView extends StatelessWidget {
       ]),
       if (f.enabled && connected) ...[
         const SizedBox(height: S.x3),
-        BigButton(_fajrText('Test the Fajr buzz (in 1 minute)'),
+        GoldButton(_fajrText('Test the Fajr buzz (in 1 minute)'),
             icon: LucideIcons.vibrate,
-            color: C.yellow,
-            soft: true,
+            ember: true,
             onTap: () => _run(c, onTestFajr,
                 _fajrText('Test alarm set — the band buzzes in about a minute'))),
       ],
@@ -660,6 +687,13 @@ class AlarmScreenView extends StatelessWidget {
 
   static String _hhmm(DateTime d) => _hhmmOf(d.hour, d.minute);
 
+  static final _ampm = RegExp(r'\s*([AaPp]\.?[Mm]\.?)$');
+
+  /// The clock without its AM/PM, and the AM/PM alone (null on a 24 h clock),
+  /// so the hero can set them at two sizes.
+  static String _clock(BuildContext c, DateTime d) => _hhmm(d).replaceFirst(_ampm, '');
+  static String? _meridiem(BuildContext c, DateTime d) => _ampm.firstMatch(_hhmm(d))?.group(1);
+
   static String _hhmmOf(int hour, int minute) => formatClock(hour, minute);
 
   /// "Tue 07:30" — the weekday plus the time, both from the ARMED instant
@@ -746,5 +780,53 @@ class AlarmScreenView extends StatelessWidget {
           'This is the time the app last sent, but the band never confirmed it. Set it again while connected if you need to be sure.',
       AlarmArmState.none => null,
     };
+  }
+}
+
+
+/// Fajr, then the buzz, on a short vertical line of dawn.
+class _DawnLine extends StatelessWidget {
+  final DateTime fajr, buzz;
+  const _DawnLine({required this.fajr, required this.buzz});
+
+  String _t(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final gap = buzz.difference(fajr).inMinutes;
+    Widget stop(String name, String time, Color col, double d) => Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(width: 40, child: Text(name, textAlign: TextAlign.end, style: FO.tab.copyWith(color: p.on(col)))),
+          const SizedBox(width: S.x2),
+          Container(width: d, height: d, decoration: BoxDecoration(
+              shape: BoxShape.circle, gradient: col == O.ember ? O.emberFill : null, color: col == O.ember ? null : col,
+              boxShadow: O.glow(col, a: .9, r: 10))),
+          const SizedBox(width: S.x2),
+          Text(time, style: FO.tab.copyWith(color: p.ink)),
+        ]);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 120,
+        height: 160,
+        child: Stack(children: [
+          Positioned(
+            left: 40 + S.x2 + 6, top: 0, bottom: 0,
+            child: Container(
+              width: 2,
+              decoration: BoxDecoration(gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [p.ink.withValues(alpha: .05), O.ember.withValues(alpha: .8), p.ink.withValues(alpha: .05)],
+              )),
+            ),
+          ),
+          Positioned(left: 0, top: 36, child: stop('Fajr', _t(fajr), C.champagne, 12)),
+          Positioned(left: 40 + S.x2 + 16, top: 64, child: Text('+$gap min', style: FO.tab.copyWith(color: p.ink3))),
+          Positioned(left: 0, top: 90, child: stop('Buzz', _t(buzz), O.ember, 16)),
+        ]),
+      ),
+    );
   }
 }

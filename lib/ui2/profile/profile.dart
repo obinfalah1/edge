@@ -39,6 +39,9 @@ class SetRow extends StatelessWidget {
   /// Replaces the value and chevron (e.g. a [Switch]).
   final Widget? trailing;
 
+  /// The tap flips this row on and off: an On/Off value shows as a switch.
+  final bool toggleRow;
+
   /// A brand mark in place of [icon] — Lucide has no GitHub/Discord/Reddit
   /// logo, and a generic glyph standing in for one of those is worse than
   /// the extra param. Sized and tinted the same as the [Icon] it replaces.
@@ -51,6 +54,7 @@ class SetRow extends StatelessWidget {
       this.danger = false,
       this.chevron = true,
       this.trailing,
+      this.toggleRow = false,
       this.onTap})
       : glyph = null;
 
@@ -62,12 +66,18 @@ class SetRow extends StatelessWidget {
       this.chevron = true,
       this.onTap})
       : icon = null,
+        toggleRow = false,
         trailing = null;
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final accent = danger ? C.red : color;
+    final l = AppLocalizations.of(c);
+    // Observatory: a row whose value is On/Off and whose tap flips it shows
+    // a switch rather than the word.
+    final isSwitch = toggleRow && trailing == null && onTap != null &&
+        (value == (l?.stateOn ?? 'On') || value == (l?.stateOff ?? 'Off'));
     return Pressable(
       onTap: onTap,
       semanticLabel: sub.isEmpty ? title : '$title. $sub',
@@ -79,7 +89,7 @@ class SetRow extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration:
-                BoxDecoration(color: p.wash(accent), borderRadius: R.rSm),
+                BoxDecoration(color: p.wash(accent), borderRadius: O.r10),
             child: glyph != null
                 ? glyph!(p.on(accent))
                 : Icon(icon, size: 16, color: p.on(accent)),
@@ -89,8 +99,9 @@ class SetRow extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
-                  style: F.body.copyWith(color: danger ? p.on(C.red) : p.ink)),
-              if (value.isNotEmpty && bigText(c))
+                  style: F.body.copyWith(
+                      color: danger ? p.on(C.red) : p.ink, fontWeight: FontWeight.w600)),
+              if (value.isNotEmpty && bigText(c) && !isSwitch)
                 Text(value,
                     style: F.cap.copyWith(
                         color: p.ink3, fontWeight: FontWeight.w600)),
@@ -108,11 +119,14 @@ class SetRow extends StatelessWidget {
             const SizedBox(width: S.x2),
             trailing!,
           ],
-          if (trailing == null && value.isNotEmpty && !bigText(c)) ...[
+          if (isSwitch) ...[
+            const SizedBox(width: S.x2),
+            ObsSwitch(value == (l?.stateOn ?? 'On'), color: color == C.orange || color == C.yellow || color == O.ember ? O.ember : C.green),
+          ] else if (trailing == null && value.isNotEmpty && !bigText(c)) ...[
             const SizedBox(width: S.x2),
             Text(value, style: F.cap.copyWith(color: p.ink3)),
           ],
-          if (trailing == null && chevron && !danger) ...[
+          if (trailing == null && chevron && !danger && !isSwitch) ...[
             const SizedBox(width: S.x2),
             Icon(LucideIcons.chevronRight, size: 17, color: p.ink3),
           ],

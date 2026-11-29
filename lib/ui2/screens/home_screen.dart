@@ -28,7 +28,7 @@ import '../../l10n/date_text.dart';
 // only three of them and they are read together.
 
 import 'dart:async';
-import 'dart:ui' as ui show TextDirection;
+import 'dart:ui' as ui show TextDirection, ImageFilter;
 
 import 'package:clock/clock.dart' as pc;
 import 'package:flutter/material.dart';
@@ -1552,7 +1552,21 @@ class _Dial extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    final CustomPainter painter = r.calibrating
+        ? DashedRing(r.frac ?? 0, r.arc(p), p.track, stroke: stroke, segments: r.need ?? 24)
+        : _stageArcs(r, p) != null
+            ? StageRing(_stageArcs(r, p)!, p.track, stroke: stroke, t: animate(c, 1), background: p.card)
+            : Ring(r.frac ?? 0, r.arc(p), p.track,
+                stroke: stroke, t: animate(c, 1), solid: r.measured, background: p.card);
     return Stack(alignment: Alignment.center, children: [
+      // Observatory: a measured ring glows in its own colour.
+      if (p.dark && r.measured && !r.calibrating)
+        Positioned.fill(
+          child: ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+            child: Opacity(opacity: .6, child: CustomPaint(size: Size.infinite, painter: painter)),
+          ),
+        ),
       CustomPaint(
         size: Size.infinite,
         // Calibrating draws as discrete dashes filling in night by night;
@@ -1701,7 +1715,7 @@ class _RingText extends StatelessWidget {
         : CrossAxisAlignment.start;
     return Column(crossAxisAlignment: cross, children: [
       Text(r.label.toUpperCase(),
-          style: F.over.copyWith(color: p.ink3), textAlign: align),
+          style: F.eyebrow.copyWith(color: p.on(r.color), fontWeight: FontWeight.w700), textAlign: align),
         const SizedBox(height: S.x1),
         // Absent reads as words, never as a dash and never as a zero, so it
         // takes the sentence weight rather than the numeral one.
@@ -2781,7 +2795,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
         const SizedBox(height: S.x3),
         const DetectedActivitiesCard(),
-        const CommunityNudge(),
 
         // ── the rollup was withheld, not absent ──
         if (stale != null) ...[const SizedBox(height: S.x3), stale],
@@ -2834,6 +2847,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         coachChip(c),
       ],
       // The Today guide starts on the strain ring, which a bare past day does not draw.
+      // Observatory: the community cards close the page.
+      const CommunityNudge(),
       if (isToday) const HelpEntry(topic: GuideTopic.today),
     ]));
   }

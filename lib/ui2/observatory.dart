@@ -225,3 +225,40 @@ class ObsScaffold extends StatelessWidget {
         body: ObsPage(accent: accent, accent2: accent2, child: body),
       );
 }
+
+/// The look of an iOS switch for a row whose tap toggles it. The row owns the
+/// tap; this only shows the state.
+class ObsSwitch extends StatelessWidget {
+  final bool on;
+  final Color color;
+  const ObsSwitch(this.on, {super.key, this.color = C.green});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Semantics(
+      toggled: on,
+      child: AnimatedContainer(
+        duration: motion(c, Motion.base),
+        width: 51,
+        height: 31,
+        padding: const EdgeInsets.all(2),
+        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: on ? color : p.wash(p.ink, strength: .9),
+          borderRadius: R.rPill,
+          boxShadow: on && p.dark ? O.glow(color, a: .35, r: 10) : null,
+        ),
+        child: Container(
+          width: 27,
+          height: 27,
+          decoration: BoxDecoration(
+            color: C.white,
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: p.shadow.withValues(alpha: .25), blurRadius: 4, offset: const Offset(0, 2))],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -40,6 +40,7 @@ import '../../state/units_controller.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
+import '../screens/home_screen.dart' show deviceBatteryOf;
 import 'alarm.dart';
 import 'band_notifications.dart';
 import 'data.dart';
@@ -840,6 +841,9 @@ class MoreSettingsView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                // Observatory: the app and its band at the top of Settings —
+                // the icon in use, and the band's battery when it has one.
+                _SettingsHero(icon: appIcon ?? AppIconChoice.values.first, version: version),
                 // No "Edit profile" here. It lives in one place — Quick access
                 // on the Profile screen — because two doors to one form is how
                 // a user ends up unsure which one is the real setting.
@@ -861,7 +865,7 @@ class MoreSettingsView extends StatelessWidget {
                               'the target zone during a live workout',
                       value: zoneAlertEnabled ? on : off,
                       chevron: false,
-                      onTap: onToggleZoneAlert),
+                      toggleRow: true, onTap: onToggleZoneAlert),
                   if (zoneAlertEnabled)
                     SetRow(LucideIcons.target, C.red,
                         l?.settingsZoneAlertTargetRowTitle ?? 'Target zone',
@@ -935,7 +939,7 @@ class MoreSettingsView extends StatelessWidget {
                               'default; applies from the next sync',
                       value: sleepHmm ? on : off,
                       chevron: false,
-                      onTap: onToggleSleepHmm),
+                      toggleRow: true, onTap: onToggleSleepHmm),
                   SetRow(LucideIcons.ruler, C.blue,
                       l?.settingsUnitsRowTitle ?? 'Units',
                       value: units, onTap: onCycleUnits),
@@ -964,14 +968,14 @@ class MoreSettingsView extends StatelessWidget {
                           'Adds Cycle to Health. Off hides it and keeps '
                               'everything already logged',
                       value: cycleTracking ? on : off,
-                      onTap: onToggleCycleTracking),
+                      toggleRow: true, onTap: onToggleCycleTracking),
                   SetRow(LucideIcons.map, C.green,
                       l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
                       sub: l?.settingsWorkoutMapRowSub ??
                           'Off shows only where the workout started',
                       value: workoutMap ? on : off,
                       chevron: false,
-                      onTap: onToggleWorkoutMap),
+                      toggleRow: true, onTap: onToggleWorkoutMap),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,
@@ -1001,7 +1005,7 @@ class MoreSettingsView extends StatelessWidget {
                           'This phone’s own step counter, for the hours the '
                               'band doesn’t cover. Nothing leaves the device',
                       value: phoneSteps ? on : off,
-                      onTap: onTogglePhoneSteps),
+                      toggleRow: true, onTap: onTogglePhoneSteps),
 
               // Step calibration. A per-wearer correction for the strap's own
               // 100 Hz pedometer — see step_calibration.dart for why it must be
@@ -1023,7 +1027,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsCrashReportsRowSub ??
                           'Crash reports and usage counts, tied to a random install ID. No health data',
                       value: telemetry ? on : off,
-                      onTap: onToggleTelemetry),
+                      toggleRow: true, onTap: onToggleTelemetry),
                   SetRow(LucideIcons.messageSquareWarning, C.orange,
                       l?.settingsReportIssueRowTitle ?? 'Report an issue',
                       sub: l?.settingsReportIssueRowSub ??
@@ -1039,7 +1043,7 @@ class MoreSettingsView extends StatelessWidget {
                           'Sends a scanned barcode to openfoodfacts.org. '
                               'Nothing about you goes with it',
                       value: barcodeLookup ? on : off,
-                      onTap: onToggleBarcodeLookup),
+                      toggleRow: true, onTap: onToggleBarcodeLookup),
                   if (showHealthShare)
                     SetRow(LucideIcons.cloudUpload, C.red,
                         l?.settingsContributeHealthDataRowTitle ??
@@ -1048,7 +1052,7 @@ class MoreSettingsView extends StatelessWidget {
                             'Uploads your whole database once a day, on '
                                 'Wi-Fi and charging, to improve the algorithms',
                         value: healthShare ? on : off,
-                        onTap: onToggleHealthShare),
+                        toggleRow: true, onTap: onToggleHealthShare),
                   if (showUpdateChecks)
                     SetRow(LucideIcons.refreshCw, C.blue,
                         l?.settingsCheckForUpdatesRowTitle ??
@@ -1064,7 +1068,7 @@ class MoreSettingsView extends StatelessWidget {
                                     'Asks the release server on launch. It sees '
                                         'your IP address and when you open the app'),
                         value: updateChecks ? on : off,
-                        onTap: onToggleUpdateChecks),
+                        toggleRow: true, onTap: onToggleUpdateChecks),
                 ]),
                 settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', [
                   SetRow(LucideIcons.workflow, C.indigo,
@@ -1110,7 +1114,7 @@ class MoreSettingsView extends StatelessWidget {
                         onTap: onGallery),
                     SetRow(LucideIcons.code, C.n500,
                         l?.settingsDeveloperModeRowTitle ?? 'Developer mode',
-                        value: on, chevron: false, onTap: onToggleDev),
+                        value: on, chevron: false, toggleRow: true, onTap: onToggleDev),
                   ]),
                 const SizedBox(height: S.x6),
                 Surface(
@@ -2233,6 +2237,51 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                 ),
               ],
             ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+
+class _SettingsHero extends StatelessWidget {
+  final AppIconChoice icon;
+  final String version;
+  const _SettingsHero({required this.icon, required this.version});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final battery = deviceBatteryOf(c);
+    return Padding(
+      padding: const EdgeInsets.only(top: S.x3),
+      child: Glass(
+        tint: C.champagne,
+        radius: O.r30,
+        child: Row(children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(borderRadius: R.rLg, boxShadow: p.el(3)),
+            child: ClipRRect(borderRadius: R.rLg, child: Image.asset(icon.asset, fit: BoxFit.cover)),
+          ),
+          const SizedBox(width: S.x4),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Edge', style: F.t1.copyWith(color: p.ink)),
+              if (version.isNotEmpty)
+                Text(version, style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+              if (battery != null) ...[
+                const SizedBox(height: S.x1),
+                Row(children: [
+                  GlowRing(value: battery.$1 / 100, color: C.green, size: 16, thick: .24),
+                  const SizedBox(width: S.x2),
+                  Text('Band ${battery.$1.round()}%${battery.$2 ? ' · charging' : ''}',
+                      style: F.cap.copyWith(color: p.on(C.green), fontWeight: FontWeight.w800)),
+                ]),
+              ],
+            ]),
           ),
         ]),
       ),

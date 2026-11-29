@@ -822,10 +822,10 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   Hypnogram(this.stages, this.p, {this.t = 1});
 
   static const pigment = <SleepStage, Color>{
-    SleepStage.awake: C.orange,
+    SleepStage.awake: C.red,
     SleepStage.rem: C.teal,
-    SleepStage.light: C.sky,
-    SleepStage.deep: C.blue,
+    SleepStage.light: C.blue,
+    SleepStage.deep: C.indigo,
   };
 
   /// Contrast each lane is drawn at against the worst surface it can sit on,
@@ -854,6 +854,9 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   /// in theme.dart; the result always clears [target].
   static Color _shade(P p, Color hue, double target) {
     final toward = p.dark ? C.white : C.n900;
+    // Observatory (dark): the lanes keep their own glowing pigments as long
+    // as each clears the 4.5:1 floor; lane order still separates them.
+    if (p.dark && _worst(p, hue) >= 4.5) return hue;
     if (_worst(p, hue) >= target) {
       // Already past the step: walk back toward the surface, keeping the
       // last colour that still clears it.
@@ -947,13 +950,18 @@ class Hypnogram extends CustomPainter implements GuidePlot {
       }
       final x0 = i * w, x1 = (j + 1) * w;
       final y = st.index * lane + 2, h = lane - 5;
-      cv.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x0, y, max(x1 - x0 - .8, 2), h),
-          const Radius.circular(2),
-        ),
-        Paint()..color = ink[st]!,
+      final block = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x0, y, max(x1 - x0 - .8, 2), h),
+        Radius.circular(min(7, h / 3)),
       );
+      // Observatory: in the dark each block glows in its stage's colour.
+      if (p.dark) {
+        cv.drawRRect(block,
+            Paint()
+              ..color = ink[st]!.withValues(alpha: .45)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      }
+      cv.drawRRect(block, Paint()..color = ink[st]!);
       // The riser to the next level. Faint on purpose: it carries continuity,
       // and the lanes already carry the stage.
       if (j + 1 < n) {

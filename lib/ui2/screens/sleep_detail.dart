@@ -32,6 +32,7 @@ import '../../models/metric.dart';
 import '../profile/devices.dart' show DeviceFilter;
 import '../profile/profile.dart' show ProfileAvatar;
 import '../ui2.dart';
+import '../../sky/sky_clock.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
@@ -966,12 +967,55 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final watched = (inBed == null || unobserved == null || unobserved <= 0)
         ? null
         : math.max(0, inBed - unobserved);
-    return Surface(
+    // Observatory: the night's total stands on the page, not in a card —
+    // a giant serif duration with the asleep share as a glowing ring.
+    final mins = tst?.round();
+    Widget unit(String u) => Padding(
+        padding: const EdgeInsets.only(left: 3, right: S.x2),
+        child: Text(u, style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5))));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: S.x1),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(hm(tst), style: F.n48.copyWith(color: p.ink)),
-        const SizedBox(height: S.x1),
-        Text(l?.sleepDetailTotalSleep ?? 'Total sleep',
-            style: F.cap.copyWith(color: p.ink3)),
+        const SizedBox(height: S.x2),
+        Eyebrow(l?.sleepDetailTotalSleep ?? 'Total sleep', C.blue),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: mins == null
+                  ? Text(hm(tst), style: FO.big.copyWith(color: p.ink))
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
+                        unit('h'),
+                        Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
+                        unit('m'),
+                      ],
+                    ),
+            ),
+          ),
+          if (eff != null)
+            Column(children: [
+              GlowRing(
+                value: eff.toDouble(),
+                color: C.blue,
+                size: 72,
+                thick: .12,
+                child: Text(_pct(eff * 100), style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: S.x1),
+              Text(
+                  (watched == null
+                          ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
+                          : (l?.sleepDetailAsleep ?? 'ASLEEP'))
+                      .toUpperCase(),
+                  style: FO.tiny.copyWith(color: p.on(C.blue))),
+            ]),
+        ]),
         // A second sleep or naps the same day. Absent total stays absent: an
         // unjudged nap day publishes no total, so nothing is claimed here.
         if (allDay != null && other >= _kOtherSleepMinMin) ...[
@@ -982,28 +1026,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               style: F.body.copyWith(color: p.ink2)),
         ],
         if (from.isNotEmpty && to.isNotEmpty) ...[
-          const SizedBox(height: S.x4),
+          const SizedBox(height: S.x2),
           Row(children: [
-            Icon(LucideIcons.moon, size: 15, color: p.ink3),
+            Icon(LucideIcons.clock, size: 16, color: p.ink3),
             const SizedBox(width: S.x2),
             Flexible(
-              child: Text('$from → $to',
-                  style: F.body
-                      .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+              child: Text('$from  →  $to',
+                  style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
             ),
           ]),
         ],
-        if (inBed != null || eff != null) ...[
-          const SizedBox(height: S.x4),
-          InlineMetrics([
-            if (inBed != null) (l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.indigo),
+        if (inBed != null || watched != null) ...[
+          const SizedBox(height: S.x3),
+          Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+            if (inBed != null)
+              Pill('${_sentence(l?.sleepDetailInBed ?? 'In bed')} ${hm(inBed)}', C.blue,
+                  icon: LucideIcons.bed),
             if (watched != null)
-              (l?.sleepDetailWatched ?? 'WATCHED', hm(watched), C.sky),
-            if (eff != null)
-              (watched == null
-                  ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
-                  : (l?.sleepDetailAsleep ?? 'ASLEEP'),
-                  _pct(eff * 100), C.green),
+              Pill('${_sentence(l?.sleepDetailWatched ?? 'Watched')} ${hm(watched)}', C.sky,
+                  icon: LucideIcons.eye),
           ]),
         ],
         if (watched != null) ...[
@@ -1016,6 +1057,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
+        const SizedBox(height: S.x2),
       ]),
     );
   }
@@ -1605,6 +1647,39 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                           painter: Hypnogram(st, p, t: animate(c, 1))),
                 ),
             ]),
+            // Observatory: where Fajr fell in the night, when it fell inside it.
+            if (_fajrFrac(n) case (final f, final label))
+              Align(
+                alignment: Alignment(f * 2 - 1, 0),
+                child: IgnorePointer(
+                  child: SizedBox(
+                    width: 64,
+                    height: double.infinity,
+                    child: Column(children: [
+                      Text(label, maxLines: 1, style: FO.tab.copyWith(color: O.ember)),
+                      const SizedBox(height: 2),
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle, gradient: O.emberFill, boxShadow: O.glow(O.ember, a: .9, r: 10)),
+                      ),
+                      Expanded(
+                        child: Container(
+                          width: 1.5,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [O.ember, O.clear],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
             if (_fracIn(_scrubT, _spanOf(n)) case final f?)
               // Aligned by fraction rather than by a measured offset, so the
               // cursor needs no width from the layout.
@@ -1786,6 +1861,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// plot under [_minPlotShare], and always above the big-text threshold. The
   /// Stages table under the chart carries the same figures.
   static const _nameShare = .3, _minPlotShare = .55;
+
+  /// Fajr of the morning this night ended in, as a fraction of the night and
+  /// its label — only when the prayer cache has that day and Fajr falls
+  /// inside the window.
+  (double, String)? _fajrFrac(Map<String, dynamic> n) {
+    final t0 = (n['onset_ts'] as num?)?.toInt();
+    final t1 = (n['wake_ts'] as num?)?.toInt();
+    if (t0 == null || t1 == null || t1 <= t0) return null;
+    final wake = DateTime.fromMillisecondsSinceEpoch(t1 * 1000);
+    final fajr = SkyDays.on(wake)?.fajr;
+    if (fajr == null) return null;
+    final f = (fajr.millisecondsSinceEpoch ~/ 1000 - t0) / (t1 - t0);
+    if (f <= 0.02 || f >= 0.98) return null;
+    final h = fajr.hour % 12 == 0 ? 12 : fajr.hour % 12;
+    return (f, 'Fajr $h:${fajr.minute.toString().padLeft(2, '0')}');
+  }
 
   Widget _labelledHypnogram(BuildContext c, P p, SleepData d,
       List<SleepStage?> stages, Map<String, dynamic> n, double lane, Map<SleepStage, String> totals) {
@@ -2728,3 +2819,8 @@ class _Strip extends StatelessWidget {
     );
   }
 }
+
+
+/// "IN BED" → "In bed": the inline labels are capitals, a chip is a sentence.
+String _sentence(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();

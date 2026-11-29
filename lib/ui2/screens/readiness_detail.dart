@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../l10n/presentation_text.dart';
 // READINESS — the one composite, taken apart.
 //
@@ -254,7 +255,12 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
             final bannerShowsDiag = d.heldOverNight == null &&
                 (needMessageFromNote(note) != null ||
                     whyFromNote(note) == null);
+            final beads = RegExp(r'need_baseline:have=(\d+),need=(\d+)').firstMatch(note ?? '');
             return Column(children: [
+              // Observatory: the baseline as a ring of night beads, lit one
+              // night at a time. Only when the pipeline says how many.
+              if (beads != null)
+                _NightBeads(int.parse(beads.group(1)!), int.parse(beads.group(2)!)),
               StatusCard.forMetric(
                       l?.readinessDetailNotScoredTitle ??
                           'Recovery is not scored',
@@ -704,3 +710,69 @@ String _ask(String key, AppLocalizations? l) => switch (key) {
           'Is your skin temperature in its usual range?',
       _ => driverLabel(key, l),
     };
+
+
+/// A ring of [need] night beads with [have] lit: how far the recovery
+/// baseline has come. A dash in the middle, never a number.
+class _NightBeads extends StatelessWidget {
+  final int have, need;
+  const _NightBeads(this.have, this.need);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final n = need.clamp(1, 60);
+    return Semantics(
+      label: '$have of $need nights',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: S.x6),
+          child: SizedBox(
+            height: 260,
+            child: LayoutBuilder(builder: (c, box) {
+              const r = 112.0;
+              final cx = box.maxWidth / 2, cy = 130.0;
+              return Stack(clipBehavior: Clip.none, children: [
+                Positioned(
+                  left: cx - 150, top: cy - 150, width: 300, height: 300,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [C.green.withValues(alpha: .16), C.green.withValues(alpha: 0)]),
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < n; i++)
+                  Positioned(
+                    left: cx + r * math.cos(-math.pi / 2 + i * 2 * math.pi / n) - 8,
+                    top: cy + r * math.sin(-math.pi / 2 + i * 2 * math.pi / n) - 8,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < have ? C.green : p.wash(p.ink, strength: .3),
+                        border: i < have ? null : Border.all(color: C.green.withValues(alpha: .35), width: 1.2),
+                        boxShadow: i < have ? O.glow(C.green, a: .9, r: 12) : null,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 0, right: 0, top: cy - 54,
+                  child: Column(children: [
+                    Text('—', style: FO.large.copyWith(color: p.ink)),
+                    const SizedBox(height: S.x2),
+                    Text(l?.homeCalibrating ?? 'Learning your usual',
+                        style: F.cap.copyWith(color: p.on(C.green), fontWeight: FontWeight.w700)),
+                    Text(l?.homeCalibratingNights(have, need) ?? '$have of $need nights', style: F.over.copyWith(color: p.ink3)),
+                  ]),
+                ),
+              ]);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -735,6 +735,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final rows = <Widget>[];
+    final vitals = <_Vital>[];
     final gaps = <Widget>[];
 
     // ALL FIVE ROWS ARE READ FROM THE NIGHT, so all five take the same
@@ -766,6 +767,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           series: series,
           rising: rising,
           onTap: () => go(c, MetricDetail(metricKey))));
+      vitals.add(_Vital(icon, col, name, sub, value, unit, series,
+          () => go(c, MetricDetail(metricKey))));
     }
 
     // Five of these rows come off the overnight block, and `getToday` holds
@@ -949,7 +952,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             style: F.cap.copyWith(color: p.ink3)),
         const SizedBox(height: S.x2),
       ],
-      if (rows.isNotEmpty)
+      // Observatory: the first vital as a hero card with its trend, the
+      // rest as tiles two by two. Very large text keeps the plain rows.
+      if (rows.isNotEmpty && bigText(c))
         Surface(
           pad: const EdgeInsets.symmetric(horizontal: S.x4),
           child: Column(children: [
@@ -958,7 +963,20 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               rows[i],
             ],
           ]),
-        ),
+        )
+      else if (vitals.isNotEmpty) ...[
+        _VitalHero(vitals.first),
+        for (var i = 1; i < vitals.length; i += 2) ...[
+          const SizedBox(height: S.x3),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _VitalTile(vitals[i])),
+              const SizedBox(width: S.x3),
+              Expanded(child: i + 1 < vitals.length ? _VitalTile(vitals[i + 1]) : const SizedBox()),
+            ]),
+          ),
+        ],
+      ],
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
       // The active wearable's heart rows, each with its class, source line
       // and reason. Nothing on a WHOOP-only install, nor when handed data.
@@ -1981,4 +1999,127 @@ bool _cycleTrackingOn(BuildContext c) {
   } on ProviderNotFoundException {
     return false;
   }
+}
+
+
+/// One vital as the Observatory cards draw it.
+class _Vital {
+  final IconData icon;
+  final Color color;
+  final String name, sub, value, unit;
+  final List<double?> series;
+  final VoidCallback onTap;
+  const _Vital(this.icon, this.color, this.name, this.sub, this.value, this.unit, this.series, this.onTap);
+}
+
+class _VitalHead extends StatelessWidget {
+  final _Vital v;
+  const _VitalHead(this.v);
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(v.icon, size: 18, color: p.on(v.color)),
+      const SizedBox(width: S.x2),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(v.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+          Text(v.sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: F.over.copyWith(color: p.ink3)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _VitalHero extends StatelessWidget {
+  final _Vital v;
+  const _VitalHero(this.v);
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final pts = v.series.whereType<double>().toList();
+    return Pressable(
+      onTap: v.onTap,
+      semanticLabel: '${v.name} ${v.value} ${v.unit}',
+      child: Glass(
+        tint: v.color,
+        radius: R.rXxl,
+        pad: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _VitalHead(v),
+          const SizedBox(height: S.x2),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(v.value, style: FO.large.copyWith(color: p.ink)),
+            const SizedBox(width: S.x1),
+            Padding(
+              padding: const EdgeInsets.only(bottom: S.x2),
+              child: Text(uiText(c, v.unit), style: F.cap.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: S.x4),
+            if (pts.length >= 2)
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: CustomPaint(painter: _Spark(pts, p.on(v.color))),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _VitalTile extends StatelessWidget {
+  final _Vital v;
+  const _VitalTile(this.v);
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: v.onTap,
+      semanticLabel: '${v.name} ${v.value} ${v.unit}',
+      child: Glass(
+        tint: v.color,
+        radius: O.r26,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _VitalHead(v),
+          const SizedBox(height: S.x3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(v.value, style: FO.mid.copyWith(color: p.ink)),
+          ),
+          Text(uiText(c, v.unit), style: F.over.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A trend line that glows, ending in a dot.
+class _Spark extends CustomPainter {
+  final List<double> v;
+  final Color c;
+  _Spark(this.v, this.c);
+  @override
+  void paint(Canvas cv, Size s) {
+    final lo = v.reduce((a, b) => a < b ? a : b), hi = v.reduce((a, b) => a > b ? a : b);
+    final span = (hi - lo).abs() < 1e-9 ? 1.0 : hi - lo;
+    Offset at(int i) => Offset(s.width * i / (v.length - 1), 6 + (s.height - 12) * (1 - (v[i] - lo) / span));
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < v.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    cv.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round
+      ..color = c.withValues(alpha: .5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    cv.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round..color = c);
+    cv.drawCircle(at(v.length - 1), 4.5, Paint()..color = c);
+  }
+
+  @override
+  bool shouldRepaint(_Spark o) => o.v != v || o.c != c;
 }
