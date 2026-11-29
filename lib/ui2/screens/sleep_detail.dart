@@ -522,7 +522,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x16),
+        padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16),
         children: [
           ScreenTitle(title,
               trailing: const ProfileAvatar(accent: C.domSleep)),
@@ -1011,7 +1011,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                         child: Padding(
                           padding: const EdgeInsets.all(S.x2),
                           child: Text(_pct(eff * 100),
-                              style: FO.cardHead.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                              style: FO.ring16.copyWith(color: p.ink)),
                         ),
                       ),
                     ),
@@ -1103,14 +1103,15 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (day == null) return const [];
     return [
       const SizedBox(height: S.x2),
-      GuideBox(child: TextButton(
+      // FigCraft: a small chip, centred.
+      GuideBox(child: Center(child: TextButton(
         // `_loading` too: `_goDay` swaps `_day` and keeps the old `_d` on
         // screen until `_load()` resolves, so a tap in that window would
         // open naps for the day you just navigated away from.
         onPressed:
             _saving || _loading ? null : () => go(c, NapsScreen(day: day)),
         child: Text(l?.sleepDetailEditNaps ?? 'Naps'),
-      )),
+      ))),
     ];
   }
 

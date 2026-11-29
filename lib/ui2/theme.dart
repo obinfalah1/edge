@@ -559,6 +559,18 @@ ThemeData buildTheme(Brightness b) {
     fontFamilyFallback: const ['Manrope'],
     splashFactory: NoSplash.splashFactory,
     highlightColor: const Color(0x00000000),
+    // FigCraft: text actions are small heavy chips in the champagne accent.
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: p.on(C.champagne),
+        backgroundColor: p.wash(C.champagne, strength: .9),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
+        textStyle: const TextStyle(
+            fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 12.5,
+            fontWeight: FontWeight.w800),
+      ),
+    ),
     pageTransitionsTheme: PageTransitionsTheme(builders: {
       for (final e in const PageTransitionsTheme().builders.entries)
         e.key: _Gated(e.value),
@@ -795,6 +807,12 @@ class FO {
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 44)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 44, height: 50 / 44,
       fontWeight: FontWeight.w300, fontFeatures: _tab);
+  static const ring16 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+      fontSize: 16, height: 20 / 16, fontWeight: FontWeight.w800);
+  static const watermark = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 144)],
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 190, height: 1.05,
+      fontWeight: FontWeight.w300, letterSpacing: -6, fontFeatures: _tab);
   static const heroTitle = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 24)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 24, height: 30 / 24);

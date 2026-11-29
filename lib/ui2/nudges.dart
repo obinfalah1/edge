@@ -156,6 +156,7 @@ class _AskCard extends StatelessWidget {
               icon: LucideIcons.externalLink,
               color: color,
               soft: true,
+              compact: true,
               onTap: () async {
                 // Only silence permanently once the link actually opened —
                 // a failed launch (no app registered, no browser default)

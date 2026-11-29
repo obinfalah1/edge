@@ -987,8 +987,13 @@ class RingTrio extends StatelessWidget {
       ],
     ];
 
-    return Surface(
+    // FigCraft: the three rings in their own card (rings 28 pt from the top,
+    // each a third of the card), the why-rows as cards of their own below.
+    return Column(children: [Surface(
       elevation: 2,
+      tint: C.green,
+      radius: O.r30,
+      pad: bigText(c) ? const EdgeInsets.all(S.x4) : const EdgeInsets.fromLTRB(0, 28, 0, 20),
       child: Column(children: [
         // Rows replace columns by locale, text scale and width only, never by
         // the day's data: an empty card and a loaded one are the same layout.
@@ -1004,16 +1009,17 @@ class RingTrio extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < rings.length; i++) ...[
-                if (i > 0) const SizedBox(width: S.x3),
+              for (var i = 0; i < rings.length; i++)
                 Expanded(
                     child: _RingColumn(rings[i], onTap: _open(rings[i].kind))),
-              ],
             ],
           ),
-        ...slot,
       ]),
-    );
+    ),
+      for (final s in slot)
+        if (s is SizedBox) const SizedBox(height: S.x3)
+        else Surface(tint: C.blue, pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x1), child: s),
+    ]);
   }
 
   VoidCallback? _open(HomeRingKind k) {
@@ -1606,13 +1612,13 @@ class _RingColumn extends StatelessWidget {
         semanticLabel: r.spoken,
         child: Column(children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 96),
+            constraints: const BoxConstraints(maxWidth: 92),
             child: AspectRatio(
               aspectRatio: 1,
-              child: _Dial(r, stroke: 7, icon: 20),
+              child: _Dial(r, stroke: 6, icon: 20),
             ),
           ),
-          const SizedBox(height: S.x3),
+          const SizedBox(height: S.x4),
           _RingText(r, align: TextAlign.center),
         ]),
       );
@@ -2540,9 +2546,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar('Your day'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+            // FigCraft: the day it is showing under the title.
+            child: NavBar('Your day', sub: prettyDay(_day ?? todayLabel(widget.now), AppLocalizations.of(c))),
           ),
           Expanded(child: _detailsBody(c)),
         ]),
@@ -3249,20 +3256,19 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             decoration:
-                BoxDecoration(color: p.wash(col), borderRadius: R.rSm),
-            child: Icon(i, size: 16, color: p.on(col)),
+                BoxDecoration(color: p.wash(col), borderRadius: O.r10),
+            child: Icon(i, size: 18, color: p.on(col)),
           ),
           const SizedBox(width: S.x3),
           Expanded(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(kind, style: FO.rowSub.copyWith(color: p.ink3)),
-                  const SizedBox(height: 2),
                   Text(title, style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+                  Text(kind, style: FO.rowSub.copyWith(color: p.ink3)),
                 ]),
           ),
           const SizedBox(width: S.x2),
@@ -3342,15 +3348,14 @@ Widget coachChip(BuildContext c) {
       onTap: () => go(c, ready ? const CoachScreen() : const CoachSetup()),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        decoration:
-            BoxDecoration(color: p.wash(kCoachAccent), borderRadius: R.rPill),
+        decoration: O.glass(p.dark, tint: C.champagne, radius: R.rPill),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.sparkles, size: 16, color: p.on(kCoachAccent)),
+          Icon(LucideIcons.sparkles, size: 16, color: p.on(C.champagne)),
           const SizedBox(width: S.x2),
           Flexible(
             child: Text(text,
                 style: F.cap.copyWith(
-                    color: p.on(kCoachAccent), fontWeight: FontWeight.w600)),
+                    color: p.on(C.champagne), fontWeight: FontWeight.w700)),
           ),
         ]),
       ),

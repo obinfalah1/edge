@@ -810,9 +810,10 @@ class _DawnLine extends StatelessWidget {
           const SizedBox(width: S.x2),
           Text(time, style: FO.tiny11.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
         ]);
+    // FigCraft: 104 pt wide, 20 pt below the card's top edge.
     return ExcludeSemantics(
-      child: SizedBox(
-        width: 120,
+      child: Padding(padding: const EdgeInsets.only(top: S.x5), child: SizedBox(
+        width: 104,
         height: 160,
         child: Stack(children: [
           Positioned(
@@ -829,7 +830,7 @@ class _DawnLine extends StatelessWidget {
           Positioned(left: 40 + S.x2 + 16, top: 64, child: Text('+$gap min', style: FO.tab.copyWith(color: p.ink3))),
           Positioned(left: 0, top: 90, child: stop('Buzz', _t(buzz), O.ember, 16)),
         ]),
-      ),
+      )),
     );
   }
 }

@@ -22,6 +22,8 @@ class HelpEntry extends StatelessWidget {
       child: TextButton(
         style: TextButton.styleFrom(
           foregroundColor: P.of(context).ink3,
+          // FigCraft: a quiet line of text, not a chip.
+          backgroundColor: O.clear,
           minimumSize: const Size(0, 48),
           textStyle: F.cap.copyWith(fontWeight: FontWeight.w600),
         ),

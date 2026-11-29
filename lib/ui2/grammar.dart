@@ -568,8 +568,8 @@ class ChartPanel extends StatelessWidget {
     final tp = TextPainter(
       text: TextSpan(
           text: absent,
-          style: (big ? F.n34 : F.cap).copyWith(
-              fontWeight: big ? FontWeight.w700 : FontWeight.w600,
+          style: (big ? F.n34 : FO.cardHead).copyWith(
+              fontWeight: big ? FontWeight.w700 : FontWeight.w800,
               fontFeatures: const [FontFeature.tabularFigures()])),
       textDirection: Directionality.of(c),
       textScaler: MediaQuery.textScalerOf(c),
@@ -643,9 +643,9 @@ class ChartPanel extends StatelessWidget {
 
   Widget _cell(BuildContext c, P p, ChartPanelCell cell, {bool big = false}) {
     final present = cell.value != null;
-    final style = (big ? F.n34 : F.cap).copyWith(
+    final style = (big ? F.n34 : FO.cardHead).copyWith(
         color: present ? (cell.valueColor ?? p.ink) : p.ink3,
-        fontWeight: big ? FontWeight.w700 : FontWeight.w600,
+        fontWeight: big ? FontWeight.w700 : FontWeight.w800,
         fontFeatures: const [FontFeature.tabularFigures()]);
     // A dash is as tall as a number, so a gap does not shorten the panel.
     final tp = TextPainter(
@@ -714,6 +714,9 @@ class Surface extends StatelessWidget {
   final Color? color;
   final int elevation;
   final String? semanticLabel;
+  /// Observatory: the glass lit with an accent, and its corner radius.
+  final Color? tint;
+  final BorderRadius radius;
 
   const Surface({
     super.key,
@@ -723,6 +726,8 @@ class Surface extends StatelessWidget {
     this.color,
     this.elevation = 1,
     this.semanticLabel,
+    this.tint,
+    this.radius = R.rXl,
   });
 
   // The guide mark is INSIDE the Pressable (around the card), never outside it: the
@@ -744,7 +749,7 @@ class Surface extends StatelessWidget {
                 border: Border.all(color: p.rim, width: 0.7),
                 boxShadow: p.el(elevation),
               )
-            : O.glass(p.dark),
+            : O.glass(p.dark, tint: tint, radius: radius),
         child: child,
       )),
     );
@@ -792,7 +797,7 @@ class Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(S.x1, S.x5, S.x1, S.x2),
+          padding: const EdgeInsets.fromLTRB(S.x2, S.x5, S.x1, S.x3),
           child: Row(
             // spaceBetween owns the gap, so the action sits on the right edge
             // however short the title is. Previously the title was Expanded
@@ -870,6 +875,8 @@ class SignalCard extends StatelessWidget {
     final p = P.of(c);
     return Surface(
       onTap: onTap,
+      tint: color,
+      pad: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       semanticLabel: '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -889,7 +896,7 @@ class SignalCard extends StatelessWidget {
               ?trailing,
             ],
           ),
-          const SizedBox(height: S.x3),
+          const SizedBox(height: S.x2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -1409,11 +1416,11 @@ class ActionCard extends StatelessWidget {
     // as a different word. Below the restack point it wins the row against the
     // title, which is the right loser; above it, it takes its own line.
     final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-      decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
+      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: 7),
+      decoration: const BoxDecoration(gradient: O.gold, borderRadius: R.rPill),
       child: Text(
         cta,
-        style: FO.chip.copyWith(color: p.inkOnFill),
+        style: FO.chip.copyWith(color: O.onGold),
       ),
     );
     final head = Row(
@@ -2570,7 +2577,7 @@ class _SubTabsState extends State<SubTabs> {
                   items[i],
                   style: F.cap.copyWith(
                     color: on ? (p.dark ? O.ink0 : p.inkOnFill) : p.ink2,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w700,
                   ),
                 ),
                       ),
@@ -2595,8 +2602,9 @@ class ScreenTitle extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    // FigCraft: the page title sits 24 pt in, right under the status bar.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, S.x3),
+      padding: const EdgeInsets.fromLTRB(S.x2, 0, S.x1, S.x4),
       child: Row(
         children: [
           Expanded(
@@ -2659,6 +2667,8 @@ class BigButton extends StatelessWidget {
 
   /// Shows a small spinner in place of [icon] (work in progress).
   final bool busy;
+  /// A 38 pt button inside a card (FigCraft's community cards).
+  final bool compact;
   final VoidCallback? onTap;
 
   const BigButton(
@@ -2668,6 +2678,7 @@ class BigButton extends StatelessWidget {
     this.color = C.green,
     this.soft = false,
     this.busy = false,
+    this.compact = false,
     this.onTap,
   });
 
@@ -2681,9 +2692,9 @@ class BigButton extends StatelessWidget {
       child: Container(
         // A minimum, never a fixed height — at accessibility text sizes the
         // label is taller than 52 and a fixed box would clip it.
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: compact ? 38 : 52),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+        padding: EdgeInsets.symmetric(horizontal: S.x4, vertical: compact ? S.x2 : S.x3),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: soft ? p.wash(color) : p.fill(color),
@@ -3303,7 +3314,7 @@ class NavBar extends StatelessWidget {
             child: Container(
               width: S.x10,
               height: S.x10,
-              decoration: O.glass(p.dark, radius: R.rPill, strong: true),
+              decoration: O.glass(p.dark, radius: R.rPill),
               child: Icon(LucideIcons.chevronLeft, size: 18, color: p.ink),
             ),
           ),

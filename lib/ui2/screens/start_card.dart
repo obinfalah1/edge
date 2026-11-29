@@ -122,16 +122,17 @@ class StartCard extends StatelessWidget {
           ),
           child: Stack(children: [
             // The sheen and the watermark: decoration only.
+            // FigCraft: the count as a 190 pt watermark, 150 pt in, 40 pt down.
             Positioned(
-              right: -S.x2,
-              bottom: -S.x6,
+              left: 150,
+              top: S.x10,
               child: ExcludeSemantics(
                 child: Text('$count',
-                    style: FO.giant.copyWith(color: C.white.withValues(alpha: .16))),
+                    style: FO.watermark.copyWith(color: C.white.withValues(alpha: .14))),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x4, S.x4),
+              padding: const EdgeInsets.fromLTRB(22, 26, S.x4, S.x4),
               child: Flex(
                     direction: bigText(c) ? Axis.vertical : Axis.horizontal,
                     crossAxisAlignment: bigText(c) ? CrossAxisAlignment.start : CrossAxisAlignment.end,

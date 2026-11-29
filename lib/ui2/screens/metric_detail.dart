@@ -2190,11 +2190,17 @@ Widget detailLinkRow(BuildContext c, IconData icon, String title, String sub,
   return Pressable(
     onTap: onTap,
     semanticLabel: '$title: $sub',
+    // FigCraft: a glass row with a tinted icon tile.
     child: Container(
-      padding: const EdgeInsets.all(S.x4),
-      decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
+      padding: const EdgeInsets.fromLTRB(14, S.x3, S.x4, S.x3),
+      decoration: O.glass(p.dark, radius: O.r22),
       child: Row(children: [
-        Icon(icon, size: 17, color: p.ink3),
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(color: p.wash(C.champagne), borderRadius: O.r10),
+          child: Icon(icon, size: 18, color: p.on(C.champagne)),
+        ),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
