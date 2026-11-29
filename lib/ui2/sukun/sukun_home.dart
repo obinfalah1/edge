@@ -695,12 +695,14 @@ class SukunMoreHint extends StatelessWidget {
 class SukunVitals extends StatelessWidget {
   final SkyState sky;
   final List<({String label, String value, double? fraction, Color color, VoidCallback onTap})> items;
-  const SukunVitals({super.key, required this.sky, required this.items});
+  /// Side by side (very large text) instead of stacked.
+  final bool horizontal;
+  const SukunVitals({super.key, required this.sky, required this.items, this.horizontal = false});
 
   @override
   Widget build(BuildContext c) {
     final ink = sky.ink;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
+    final stones = [
       for (final it in items)
         Pressable(
           onTap: it.onTap,
@@ -722,11 +724,20 @@ class SukunVitals extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(it.label.toUpperCase(),
-                  style: FO.tiny.copyWith(color: sky.light ? ink.withValues(alpha: .6) : it.color)),
+              SizedBox(
+                width: 84,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(it.label.toUpperCase(),
+                      style: FO.tiny.copyWith(color: sky.light ? ink.withValues(alpha: .6) : it.color)),
+                ),
+              ),
             ]),
           ),
         ),
-    ]);
+    ];
+    return horizontal
+        ? Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: stones)
+        : Column(mainAxisSize: MainAxisSize.min, children: stones);
   }
 }

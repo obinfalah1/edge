@@ -2141,7 +2141,8 @@ class DayNav extends StatelessWidget {
         );
 
     return GuideBox(child: Container(
-      decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
+      // Observatory: a glass capsule.
+      decoration: O.glass(p.dark, radius: R.rPill),
       child: Row(children: [
         arrow(LucideIcons.chevronLeft, l?.metricDetailPreviousDay ?? 'Previous day',
             older),

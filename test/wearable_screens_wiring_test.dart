@@ -99,8 +99,8 @@ Future<void> _pumpHome(WidgetTester t, {bool handed = false}) async {
       theme: buildTheme(Brightness.light),
       home: Scaffold(
           body: handed
-              ? const HomeScreen(hour: 9, data: HomeData())
-              : const HomeScreen(hour: 9)),
+              ? const HomeScreen(details: true, hour: 9, data: HomeData())
+              : const HomeScreen(details: true, hour: 9)),
     ),
   ));
 }

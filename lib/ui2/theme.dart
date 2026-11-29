@@ -586,6 +586,8 @@ class O {
   static const clear = Color(0x00000000);
   static const lightGlassFill = Color(0x9EFFFFFF);
   static const lightGlassRim = Color(0xFFFFFFFF);
+  /// The Awake lane: a pale rose, the lightest of the four sleep lanes.
+  static const awake = Color(0xFFFFC9D6);
 
   /// Page backgrounds, top → bottom, per page accent.
   static List<Color> pageGradient(Color accent, bool dark) => dark
@@ -599,8 +601,6 @@ class O {
   static const rimTop = Color(0x4DFFFFFF);
   static const rimMid = Color(0x0FFFFFFF);
   static const rimBottom = Color(0x1FFFFFFF);
-  static const shadow = Color(0x59000000);
-  static const shadowLight = Color(0x1A3B4A6B);
 
   static const r22 = BorderRadius.all(Radius.circular(22));
   static const r26 = BorderRadius.all(Radius.circular(26));
@@ -612,11 +612,12 @@ class O {
   static BoxDecoration glass(bool dark,
       {Color? tint, BorderRadius radius = R.rXl, bool strong = false}) {
     if (!dark) {
+      // No drop shadow: under a see-through panel it shows through as a
+      // dark slab. The rim and the fill carry the edge.
       return BoxDecoration(
         color: lightGlassFill,
         borderRadius: radius,
         border: Border.all(color: lightGlassRim, width: 1),
-        boxShadow: const [BoxShadow(color: shadowLight, blurRadius: 30, offset: Offset(0, 10))],
       );
     }
     return BoxDecoration(
@@ -631,7 +632,6 @@ class O {
         ],
       ),
       border: const GradientBoxBorder(),
-      boxShadow: const [BoxShadow(color: shadow, blurRadius: 30, offset: Offset(0, 14))],
     );
   }
 

@@ -431,7 +431,7 @@ void main() {
 
     Widget frame(HomeData d) => MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: Scaffold(body: HomeScreen(data: d, hour: 20)));
+        home: Scaffold(body: HomeScreen(details: true, data: d, hour: 20)));
 
     testWidgets('a day with nothing of its own says where the data stops',
         (t) async {
@@ -457,7 +457,7 @@ void main() {
       await t.pumpWidget(MaterialApp(
           theme: buildTheme(Brightness.light),
           home: const Scaffold(
-              body: HomeScreen(
+              body: HomeScreen(details: true, 
                   data: HomeData(
                       dayId: '2026-05-20', heldOverNight: '2026-05-16'),
                   hour: 20,
@@ -477,7 +477,7 @@ void main() {
     Widget frame(HomeData d, {DateTime? now}) => MaterialApp(
         theme: buildTheme(Brightness.light),
         home: Scaffold(
-            body: HomeScreen(
+            body: HomeScreen(details: true, 
                 data: d, hour: 9, now: now ?? DateTime(2026, 5, 20, 9))));
 
     const base = HomeData(dayId: '2026-05-20');
@@ -670,7 +670,7 @@ void main() {
     testWidgets('the empty hero on Home is a door, not a dead end', (t) async {
       await pump(
           t,
-          HomeScreen(
+          HomeScreen(details: true, 
               hour: 10,
               data: const HomeData(
                   dayId: '2026-05-20',
@@ -844,7 +844,7 @@ void main() {
         home: ChangeNotifierProvider<CoachConfig>.value(
           value: _Coach(configured),
           child: const Scaffold(
-              body: HomeScreen(data: HomeData(dayId: '2026-05-20'), hour: 20)),
+              body: HomeScreen(details: true, data: HomeData(dayId: '2026-05-20'), hour: 20)),
         ));
 
     testWidgets('no model: the chip invites setting the coach up', (t) async {
@@ -852,8 +852,8 @@ void main() {
       expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
       expect(find.text('Set up the coach'),
           findsOneWidget);
-      // Profile is the avatar every tab carries, not a gear on Home.
-      expect(find.byType(ProfileAvatar), findsOneWidget);
+      // Your day is a pushed screen now (Home is Sukun's Today, whose glass
+      // button opens Profile), so it carries no avatar — and still no gear.
       expect(find.byIcon(LucideIcons.settings), findsNothing);
     });
 

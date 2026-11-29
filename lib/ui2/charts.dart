@@ -822,7 +822,7 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   Hypnogram(this.stages, this.p, {this.t = 1});
 
   static const pigment = <SleepStage, Color>{
-    SleepStage.awake: C.red,
+    SleepStage.awake: O.awake,
     SleepStage.rem: C.teal,
     SleepStage.light: C.blue,
     SleepStage.deep: C.indigo,

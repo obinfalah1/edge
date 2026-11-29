@@ -761,7 +761,16 @@ class _NightBeads extends StatelessWidget {
                 Positioned(
                   left: 0, right: 0, top: cy - 54,
                   child: Column(children: [
-                    Text('—', style: FO.large.copyWith(color: p.ink)),
+                    // The nights banked, never a bare dash: absence is not a value.
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$have', style: FO.large.copyWith(color: p.ink)),
+                        Text('/$need', style: FO.unit.copyWith(color: p.ink3)),
+                      ],
+                    ),
                     const SizedBox(height: S.x2),
                     Text(l?.homeCalibrating ?? 'Learning your usual',
                         style: F.cap.copyWith(color: p.on(C.green), fontWeight: FontWeight.w700)),

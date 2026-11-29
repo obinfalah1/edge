@@ -2460,9 +2460,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             const Spacer(flex: 2),
             // Observatory: the countdown on the left, Edge's three numbers
             // as stones on the right, then the half-circle sky.
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: next != null
+            Flex(
+                direction: bigText(c) ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: bigText(c) ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+                children: [
+              // Very large text: the stones go under the countdown, side by side.
+              (bigText(c) ? (Widget w) => w : (Widget w) => Expanded(child: w))(
+                next != null
                     ? SukunCountdown(
                         sky: sky,
                         prayer: next.$1,
@@ -2476,8 +2480,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                     : Text('Prayer times appear once the Fajr alarm has fetched them',
                         style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
               ),
-              const SizedBox(width: S.x2),
-              SukunVitals(sky: sky, items: [
+              const SizedBox(width: S.x2, height: S.x3),
+              SukunVitals(sky: sky, horizontal: bigText(c), items: [
                 (label: 'Recovery', value: pct(d?.readiness),
                     fraction: d?.readiness.value == null ? null : d!.readiness.value! / 100,
                     color: C.green, onTap: () => go(c, const ReadinessDetail())),

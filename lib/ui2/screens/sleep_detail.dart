@@ -978,44 +978,64 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: S.x2),
         Eyebrow(l?.sleepDetailTotalSleep ?? 'Total sleep', C.blue),
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: mins == null
-                  ? Text(hm(tst), style: FO.big.copyWith(color: p.ink))
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
-                        unit('h'),
-                        Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
-                        unit('m'),
-                      ],
+        Builder(builder: (c) {
+          final number = FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: mins == null
+                ? Text(hm(tst), style: FO.big.copyWith(color: p.ink))
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
+                      unit('h'),
+                      Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
+                      unit('m'),
+                    ],
+                  ),
+          );
+          final ring = eff == null
+              ? null
+              : SizedBox(
+                  width: 112,
+                  child: Column(children: [
+                    GlowRing(
+                      value: eff.toDouble(),
+                      color: C.blue,
+                      size: 72,
+                      thick: .12,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.all(S.x2),
+                          child: Text(_pct(eff * 100),
+                              style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
                     ),
-            ),
-          ),
-          if (eff != null)
-            Column(children: [
-              GlowRing(
-                value: eff.toDouble(),
-                color: C.blue,
-                size: 72,
-                thick: .12,
-                child: Text(_pct(eff * 100), style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(height: S.x1),
-              Text(
-                  (watched == null
-                          ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
-                          : (l?.sleepDetailAsleep ?? 'ASLEEP'))
-                      .toUpperCase(),
-                  style: FO.tiny.copyWith(color: p.on(C.blue))),
-            ]),
-        ]),
+                    const SizedBox(height: S.x1),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          (watched == null
+                                  ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
+                                  : (l?.sleepDetailAsleep ?? 'ASLEEP'))
+                              .toUpperCase(),
+                          style: FO.tiny.copyWith(color: p.on(C.blue))),
+                    ),
+                  ]),
+                );
+          // Very large text: the ring goes under the number.
+          if (bigText(c)) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              number,
+              if (ring != null) ...[const SizedBox(height: S.x2), ring],
+            ]);
+          }
+          return Row(children: [Expanded(child: number), ?ring]);
+        }),
         // A second sleep or naps the same day. Absent total stays absent: an
         // unjudged nap day publishes no total, so nothing is claimed here.
         if (allDay != null && other >= _kOtherSleepMinMin) ...[
@@ -1040,11 +1060,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x3),
           Wrap(spacing: S.x2, runSpacing: S.x2, children: [
             if (inBed != null)
-              Pill('${_sentence(l?.sleepDetailInBed ?? 'In bed')} ${hm(inBed)}', C.blue,
-                  icon: LucideIcons.bed),
+              _Chip(LucideIcons.bed, l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.blue),
             if (watched != null)
-              Pill('${_sentence(l?.sleepDetailWatched ?? 'Watched')} ${hm(watched)}', C.sky,
-                  icon: LucideIcons.eye),
+              _Chip(LucideIcons.eye, l?.sleepDetailWatched ?? 'WATCHED', hm(watched), C.sky),
           ]),
         ],
         if (watched != null) ...[
@@ -2821,6 +2839,29 @@ class _Strip extends StatelessWidget {
 }
 
 
-/// "IN BED" → "In bed": the inline labels are capitals, a chip is a sentence.
-String _sentence(String s) =>
-    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
+/// A small chip: an icon, the label in capitals as the strings write it,
+/// and the value.
+class _Chip extends StatelessWidget {
+  final IconData icon;
+  final String label, value;
+  final Color color;
+  const _Chip(this.icon, this.label, this.value, this.color);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final ink = p.on(color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: 5),
+      decoration: BoxDecoration(
+          color: p.wash(color), borderRadius: R.rPill, border: Border.all(color: color.withValues(alpha: .35))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 13, color: ink),
+        const SizedBox(width: S.x1),
+        Flexible(child: Text(label, style: F.over.copyWith(color: ink, fontWeight: FontWeight.w700))),
+        const SizedBox(width: S.x1),
+        Flexible(child: Text(value, style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w800))),
+      ]),
+    );
+  }
+}

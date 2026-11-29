@@ -44,8 +44,12 @@ void main() {
         const MoreSettingsView(version: '0.9.26 (57)', devMode: false)));
     expect(find.text('Component gallery'), findsNothing);
     expect(find.text('Developer'), findsNothing);
-    // …and the row that reveals it says nothing about what it does.
+    // …and the row that reveals it says nothing about what it does. (The
+    // Settings hero card pushes it below the first screenful, so scroll.)
+    await tester.scrollUntilVisible(find.text('Version'), 300,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Version'), findsOneWidget);
+    expect(find.text('Component gallery'), findsNothing);
   });
 
   testWidgets('and offers one once it is', (tester) async {

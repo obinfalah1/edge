@@ -113,7 +113,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -191,7 +191,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -216,7 +216,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -240,7 +240,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -265,7 +265,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -298,7 +298,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -331,7 +331,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: const Scaffold(body: HomeScreen(hour: 9)),
+        home: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -362,7 +362,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: const Scaffold(body: HomeScreen(hour: 9)),
+        home: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -400,7 +400,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildTheme(Brightness.light),
-          home: const Scaffold(body: HomeScreen(hour: 9)),
+          home: const Scaffold(body: HomeScreen(hour: 9, details: true)),
         ),
       ));
       await _settle(t);
@@ -444,7 +444,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: const Scaffold(body: HomeScreen(hour: 9)),
+        home: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -482,7 +482,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -506,7 +506,7 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -528,7 +528,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -553,7 +553,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);
@@ -575,7 +575,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
+        child: const Scaffold(body: HomeScreen(hour: 9, details: true)),
       ),
     ));
     await _settle(t);

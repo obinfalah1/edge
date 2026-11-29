@@ -319,7 +319,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     for (final w in <Widget>[
-      const HomeScreen(data: _homeCold),
+      const HomeScreen(data: _homeCold, details: true),
       const HealthScreen(data: _healthCold),
       const ReadinessDetail(data: _readinessCold),
       const SleepDetail(data: _sleepCold),

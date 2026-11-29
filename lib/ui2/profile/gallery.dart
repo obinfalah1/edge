@@ -191,6 +191,28 @@ Map<String, Widget> componentCases() => {
       ])),
       'sukun_more': _onSky(_sukunNight, Center(child: SukunMoreHint(sky: _sukunNight, label: 'Your day', onTap: () {}))),
       'sukun_sky': SizedBox(height: 200, child: SukunSkyBackdrop(sky: _sukunNight)),
+      // Observatory pieces.
+      'sukun_vitals': _onSky(_sukunNight, Align(alignment: Alignment.centerRight, child: SukunVitals(sky: _sukunNight, items: [
+        (label: 'Recovery', value: '71%', fraction: .71, color: C.green, onTap: () {}),
+        (label: 'Strain', value: '8.4', fraction: .4, color: C.purple, onTap: () {}),
+        (label: 'Sleep', value: '6h42', fraction: .84, color: C.blue, onTap: () {}),
+      ]))),
+      'obs_backdrop': const SizedBox(height: 220, child: ObsBackdrop(accent: C.blue, accent2: C.indigo)),
+      'obs_page': SizedBox(height: 220, child: ObsPage(accent: C.green, child: Padding(
+          padding: const EdgeInsets.all(S.x4),
+          child: Glass(tint: C.green, child: Text('Glass on an aurora', style: F.body))))),
+      'obs_glow_ring': Row(children: [
+        GlowRing(value: .71, color: C.green, size: 72, child: Text('71', style: F.head)),
+        const SizedBox(width: S.x4),
+        const GlowRing(value: 0, color: C.blue, size: 72),
+      ]),
+      'obs_eyebrow': const Eyebrow('Total sleep', C.blue),
+      'obs_gold_button': Column(children: [
+        GoldButton('Share a report for your doctor', icon: LucideIcons.fileText, onTap: () {}),
+        const SizedBox(height: S.x3),
+        GoldButton('Test the Fajr buzz', icon: LucideIcons.vibrate, ember: true, onTap: () {}),
+      ]),
+      'obs_switch': const Row(children: [ObsSwitch(true), SizedBox(width: S.x3), ObsSwitch(false), SizedBox(width: S.x3), ObsSwitch(true, color: O.ember)]),
       // The one number the whole app is judged by, and the picture the app
       // leaves someone else's phone. Both are photographed rather than merely
       // swept: they are the two components a regression would be noticed in
