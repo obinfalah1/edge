@@ -6,6 +6,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../sky/sky_model.dart';
 import '../theme.dart';
@@ -476,4 +477,194 @@ class SukunHeader extends StatelessWidget {
       if (trailing != null) trailing!,
     ]);
   }
+}
+
+/// Sukun's glass battery pill: a slim ring gauge and the percentage.
+class SukunBatteryPill extends StatelessWidget {
+  final SkyState sky;
+  final double percent;
+  final bool charging;
+  const SukunBatteryPill({super.key, required this.sky, required this.percent, required this.charging});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    final level = (percent / 100).clamp(0.0, 1.0);
+    final tone = charging ? C.champagne : (level < 0.15 ? C.orange : C.sage);
+    return Semantics(
+      label: 'Band battery ${percent.round()} percent${charging ? ', charging' : ''}',
+      child: ExcludeSemantics(
+        child: _GlassShape(
+          sky: sky,
+          circle: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: 21,
+                height: 21,
+                child: CustomPaint(
+                  painter: _RingGauge(level, tone, ink),
+                  child: Center(
+                    child: charging
+                        ? Icon(LucideIcons.zap, size: 9, color: tone)
+                        : Container(
+                            width: 4.5,
+                            height: 8,
+                            decoration: BoxDecoration(
+                                borderRadius: R.rPill, color: ink.withValues(alpha: 0.55))),
+                  ),
+                ),
+              ),
+              const SizedBox(width: S.x2),
+              Text('${percent.round()}', style: F.n17.copyWith(color: ink, fontFamily: F.title.fontFamily, fontWeight: FontWeight.w400)),
+              Text('%', style: F.over.copyWith(color: ink.withValues(alpha: 0.6), fontWeight: FontWeight.w400)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingGauge extends CustomPainter {
+  final double level;
+  final Color tone, ink;
+  _RingGauge(this.level, this.tone, this.ink);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(1.5);
+    canvas.drawCircle(r.center, r.width / 2, Paint()..color = ink.withValues(alpha: 0.06));
+    canvas.drawCircle(r.center, r.width / 2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = ink.withValues(alpha: 0.14));
+    canvas.drawArc(
+        r,
+        -math.pi / 2,
+        2 * math.pi * math.max(0.03, level),
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round
+          ..color = tone);
+  }
+
+  @override
+  bool shouldRepaint(_RingGauge o) => o.level != level || o.tone != tone || o.ink != ink;
+}
+
+/// The glass surface the pill and the round header button share.
+class _GlassShape extends StatelessWidget {
+  final SkyState sky;
+  final bool circle;
+  final Widget child;
+  const _GlassShape({required this.sky, required this.circle, required this.child});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    final hi = sky.light ? C.white : SkyModel.lightInk;
+    return Container(
+      decoration: BoxDecoration(
+        shape: circle ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: circle ? null : R.rPill,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            hi.withValues(alpha: sky.light ? 0.45 : 0.12),
+            ink.withValues(alpha: sky.light ? 0.04 : 0.05),
+          ],
+        ),
+        border: Border.all(color: hi.withValues(alpha: sky.light ? 0.7 : 0.22), width: 0.7),
+        boxShadow: [
+          BoxShadow(color: SkyModel.darkInk.withValues(alpha: sky.light ? 0.08 : 0.3), blurRadius: 12, offset: const Offset(0, 5)),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Sukun's round glass button (settings / profile).
+class SukunGlassButton extends StatelessWidget {
+  final SkyState sky;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const SukunGlassButton({super.key, required this.sky, required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: _GlassShape(
+          sky: sky,
+          circle: true,
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 18, color: sky.ink)),
+        ),
+      );
+}
+
+/// Sukun's quiet line under the alarm, carrying Edge's three numbers.
+/// Each one opens its own screen.
+class SukunMetricsLine extends StatelessWidget {
+  final SkyState sky;
+  final List<({IconData icon, String value, String label, VoidCallback onTap})> items;
+  const SukunMetricsLine({super.key, required this.sky, required this.items});
+
+  @override
+  Widget build(BuildContext c) {
+    final ink = sky.ink;
+    final row = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      final it = items[i];
+      if (i > 0) {
+        row.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: S.x2),
+          child: Text('·', style: F.head.copyWith(color: ink.withValues(alpha: 0.35))),
+        ));
+      }
+      row.add(Pressable(
+        onTap: it.onTap,
+        semanticLabel: '${it.label} ${it.value}',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: S.tap),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(it.icon, size: 17, color: ink.withValues(alpha: 0.75)),
+            const SizedBox(width: S.x2),
+            Text(it.value, style: F.t2.copyWith(color: ink.withValues(alpha: 0.92))),
+          ]),
+        ),
+      ));
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: row),
+    );
+  }
+}
+
+/// "Your day" with a chevron: the door to everything else that used to live on Home.
+class SukunMoreHint extends StatelessWidget {
+  final SkyState sky;
+  final String label;
+  final VoidCallback onTap;
+  const SukunMoreHint({super.key, required this.sky, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: S.tap),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
+            Icon(LucideIcons.chevronDown, size: 18, color: sky.ink.withValues(alpha: 0.55)),
+          ]),
+        ),
+      );
 }

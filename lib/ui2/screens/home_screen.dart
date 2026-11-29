@@ -2057,8 +2057,12 @@ class HomeScreen extends StatefulWidget {
   /// calendar, so a test of "a day later" needs to move it.
   final DateTime? now;
 
+  /// The "Your day" screen: everything Home showed before Sukun's Today took
+  /// the main tab (activities, the glance, the plan, insights …).
+  final bool details;
+
   const HomeScreen(
-      {super.key, this.data, this.hour, this.workoutLive, this.now});
+      {super.key, this.data, this.hour, this.workoutLive, this.now, this.details = false});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -2385,7 +2389,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     return (word: l?.homeGreetingEvening ?? 'Good evening', icon: LucideIcons.moon, color: C.indigo);
   }
 
-  /// Sukun's Today at the top of Home. Rebuilds itself on the sky clock.
+  /// Sukun's Today. Rebuilds itself on the sky clock.
   Widget _sukunHero(BuildContext c) => ListenableBuilder(
         listenable: SkyClock.instance,
         builder: (c, _) {
@@ -2401,16 +2405,35 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               armed != null &&
               (armed - fajrAt.millisecondsSinceEpoch ~/ 1000).abs() < 60 &&
               app.alarmConfirmed;
+          final battery = deviceBatteryOf(c);
+          final d = _d;
+          String pct(Metric? m) => m?.value == null ? '—' : '${m!.value!.round()}%';
+          String strain(Metric? m) => m?.value == null ? '—' : m!.value!.toStringAsFixed(1);
+          String hm(Metric? m) {
+            final v = m?.value;
+            if (v == null) return '—';
+            final mins = v.round();
+            return '${mins ~/ 60}h ${(mins % 60).toString().padLeft(2, '0')}m';
+          }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: S.x3),
             SukunHeader(
               sky: sky,
               now: now,
               hijri: day?.hijriText,
-              battery: batteryLine(c),
-              trailing: const ProfileAvatar(accent: C.domHome),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (battery != null)
+                  SukunBatteryPill(sky: sky, percent: battery.$1, charging: battery.$2),
+                const SizedBox(width: S.x2),
+                SukunGlassButton(
+                  sky: sky,
+                  icon: LucideIcons.slidersHorizontal,
+                  label: 'Profile and settings',
+                  onTap: () => openProfile(c),
+                ),
+              ]),
             ),
-            const SizedBox(height: S.x10),
+            const Spacer(flex: 2),
             if (next != null)
               SukunCountdown(sky: sky, prayer: next.$1, at: next.$2, now: now)
             else
@@ -2419,7 +2442,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   style: F.body.copyWith(color: sky.ink.withValues(alpha: 0.75))),
             SizedBox(height: 230, child: SukunSkyArc(sky: sky, now: now)),
             if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
-            const SizedBox(height: S.x8),
+            const Spacer(flex: 2),
             SukunFajrCard(
               sky: sky,
               enabled: app.fajrAlarm.enabled,
@@ -2428,6 +2451,23 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               now: now,
               onTap: () => go(c, const AlarmScreen()),
             ),
+            const Spacer(),
+            SukunMetricsLine(sky: sky, items: [
+              (icon: LucideIcons.batteryCharging, value: pct(d?.readiness), label: 'Recovery',
+                  onTap: () => go(c, const ReadinessDetail())),
+              (icon: LucideIcons.zap, value: strain(d?.strain), label: 'Strain',
+                  onTap: () => go(c, const DayStrainDetail())),
+              (icon: LucideIcons.moon, value: hm(d?.sleepMin), label: 'Sleep',
+                  onTap: () => go(c, const SleepDetail())),
+            ]),
+            const SizedBox(height: S.x2),
+            Center(
+              child: SukunMoreHint(
+                sky: sky,
+                label: 'Your day',
+                onTap: () => go(c, const HomeScreen(details: true)),
+              ),
+            ),
             const SizedBox(height: S.x4),
           ]);
         },
@@ -2435,13 +2475,45 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
   @override
   Widget build(BuildContext c) {
+    if (!widget.details) return _sukunToday(c);
+    final p = P.of(c);
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: S.x4),
+            child: NavBar('Your day'),
+          ),
+          Expanded(child: _detailsBody(c)),
+        ]),
+      ),
+    );
+  }
+
+  /// Sukun's Today, exactly: the sky fills the tab (painted by the shell),
+  /// and nothing else lives on it. One screen tall, scrolling only when the
+  /// text is very large.
+  Widget _sukunToday(BuildContext c) => LayoutBuilder(
+        builder: (c, box) => _refreshable(SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: S.x4),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(child: _sukunHero(c)),
+          ),
+        )),
+      );
+
+  Widget _detailsBody(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final d = _d;
 
     if (d == null) {
       return _refreshable(ListView(padding: pad, children: [
-        _sukunHero(c),
+        const SizedBox(height: S.x4),
         // No day on screen ⇒ no `todayId`, so this renders the dated form.
         // Shown here TOO: a first run, a failed read and a sync in flight are
         // exactly when "how far are we?" is worth answering, and the header
@@ -2564,8 +2636,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // state on a morning whose own bundle has not derived yet, which is
       // exactly the morning you would most want to be told.
       ...?_bodyWatch(c, d, todayLabel(widget.now)),
-      // ── Sukun's Today: sky, countdown, sun and moon, prayers, Fajr ──
-      _sukunHero(c),
 
       if (bare) ...[
         const DetectedActivitiesCard(),
