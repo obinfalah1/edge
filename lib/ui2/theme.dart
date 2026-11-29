@@ -280,6 +280,7 @@ class F {
 
   // The 7 steps.
   static const display = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 34,
@@ -287,6 +288,7 @@ class F {
       fontWeight: FontWeight.w400,
       letterSpacing: -.4);
   static const t1 = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 28)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 28,
@@ -294,6 +296,7 @@ class F {
       fontWeight: FontWeight.w400,
       letterSpacing: -.3);
   static const t2 = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 22)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 22,
@@ -326,6 +329,7 @@ class F {
   // Numerals — a parallel display ramp. Tabular, so a live value never jitters
   // its own layout as digits change.
   static const n48 = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 48)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 48,
@@ -334,6 +338,7 @@ class F {
       letterSpacing: -1.2,
       fontFeatures: _tab);
   static const n34 = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 34)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 34,
@@ -342,6 +347,7 @@ class F {
       letterSpacing: -.8,
       fontFeatures: _tab);
   static const n24 = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 24)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 24,
@@ -351,6 +357,7 @@ class F {
       fontFeatures: _tab);
   /// Sukun's hero countdown numerals (light serif).
   static const hero = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 72)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
       fontSize: 76,
@@ -360,14 +367,17 @@ class F {
       fontFeatures: _tab);
   /// The units beside the hero numerals (h, m).
   static const heroUnit = TextStyle(
+      fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 30)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1,
       fontWeight: FontWeight.w300);
   /// Sukun's serif title (the Hijri date, card titles on the sky).
   static const title = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 17)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 17, height: 22 / 17,
       fontWeight: FontWeight.w400);
   /// A prayer time in the strip.
   static const time = TextStyle(
+      fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 16)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 16, height: 1.2,
       fontWeight: FontWeight.w400, fontFeatures: _tab);
   /// Small spaced capitals over a section (FAJR, LAST NIGHT).

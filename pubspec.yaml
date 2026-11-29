@@ -779,6 +779,12 @@ flutter:
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
+    # Sukun's serif (titles and numerals): Newsreader, SIL OFL 1.1
+    # (assets/fonts/Newsreader/OFL.txt). One variable file; the weight and
+    # optical size are set per style with FontVariation in lib/ui2/theme.dart.
+    - family: Sukun Serif
+      fonts:
+        - asset: assets/fonts/Newsreader/Newsreader-Variable.ttf
     - family: Barlow Condensed
       fonts:
         - asset: assets/fonts/BarlowCondensed/BarlowCondensed-Bold.ttf
