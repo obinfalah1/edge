@@ -586,6 +586,7 @@ class O {
   static const clear = Color(0x00000000);
   static const lightGlassFill = Color(0x9EFFFFFF);
   static const lightGlassRim = Color(0xFFFFFFFF);
+  static const lightGlassStrong = Color(0xCCFFFFFF);
   static const lightGlassEdge = Color(0x1A1B2233);
   /// The selected tab's pill: white 12 % by night, ink 7 % by day.
   static const tabPill = Color(0x2EFFFFFF);
@@ -630,7 +631,7 @@ class O {
       // No drop shadow: under a see-through panel it shows through as a
       // dark slab. The rim and the fill carry the edge.
       return BoxDecoration(
-        color: lightGlassFill,
+        color: strong ? lightGlassStrong : lightGlassFill,
         borderRadius: radius,
         // A faint ink hairline: a white rim vanishes on the cream page.
         border: Border.all(color: lightGlassEdge, width: 1),
@@ -728,8 +729,7 @@ class FO {
       letterSpacing: -.4, fontFeatures: _tab);
   static const unit = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 30)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1,
-      fontStyle: FontStyle.italic);
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1);
   static const ui = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope']);
   /// Today, as drawn in FigCraft: the date line, the countdown unit, the
   /// prayer names and times, the Fajr card's title and time.
@@ -737,12 +737,12 @@ class FO {
       fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600);
   static const unitLg = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 1, fontStyle: FontStyle.italic);
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 1);
   /// The h / m beside a two-part countdown (FigCraft: 28, italic, medium).
   static const unitSm = TextStyle(
       fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 28)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 28, height: 1,
-      fontWeight: FontWeight.w500, fontStyle: FontStyle.italic);
+      fontWeight: FontWeight.w500);
   /// A two-part countdown's numerals (FigCraft: 132).
   static const giantSm = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 132)],
@@ -800,7 +800,7 @@ class FO {
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 24, height: 30 / 24);
   static const mon = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 36)],
-      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36, fontStyle: FontStyle.italic);
+      fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36);
   static const amLg = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 18, height: 22 / 18, fontWeight: FontWeight.w800);
   static const startTitle = TextStyle(

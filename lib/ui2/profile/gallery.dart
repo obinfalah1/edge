@@ -171,7 +171,7 @@ Map<String, Widget> componentCases() => {
       'sukun_header': _onSky(_sukunNight, SukunHeader(
           sky: _sukunNight, now: DateTime(2026, 11, 22, 20, 49), hijri: _sukunDay.hijriText,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            SukunBatteryPill(sky: _sukunNight, percent: 82, charging: false),
+            SukunBatteryPill(sky: _sukunNight, percent: 82, charging: false, days: 9),
             const SizedBox(width: S.x2),
             SukunGlassButton(sky: _sukunNight, icon: LucideIcons.slidersHorizontal, label: 'Settings', onTap: () {}),
           ]))),

@@ -568,7 +568,7 @@ class SukunHeader extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
               style: FO.date.copyWith(color: ink.withValues(alpha: 0.78))),
-          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent, fontStyle: FontStyle.italic)),
+          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent)),
           if (battery != null) ...[const SizedBox(height: S.x1), battery!],
         ]),
       ),
@@ -577,81 +577,58 @@ class SukunHeader extends StatelessWidget {
   }
 }
 
-/// Sukun's glass battery pill: a slim ring gauge and the percentage.
+/// The battery pill, as drawn in FigCraft: a glass capsule with a thin mint
+/// ring, the percentage, a hairline, and the days left when the forecaster
+/// can stand behind a number.
 class SukunBatteryPill extends StatelessWidget {
   final SkyState sky;
   final double percent;
   final bool charging;
-  const SukunBatteryPill({super.key, required this.sky, required this.percent, required this.charging});
+  /// Days until empty at the measured drain rate; null hides it.
+  final double? days;
+  const SukunBatteryPill({super.key, required this.sky, required this.percent, required this.charging, this.days});
 
   @override
   Widget build(BuildContext c) {
     final ink = sky.ink;
     final level = (percent / 100).clamp(0.0, 1.0);
-    final tone = charging ? C.champagne : (level < 0.15 ? C.orange : C.sage);
+    final tone = charging ? C.champagne : (level < 0.15 ? O.ember : C.green);
+    final d = days;
+    final dayText = d == null || charging ? null : (d < 1 ? '<1d' : '${d.round()}d');
     return Semantics(
-      label: 'Band battery ${percent.round()} percent${charging ? ', charging' : ''}',
+      label: 'Band battery ${percent.round()} percent'
+          '${charging ? ', charging' : ''}${dayText == null ? '' : ', about ${d!.round()} days left'}',
       child: ExcludeSemantics(
-        child: _GlassShape(
-          sky: sky,
-          circle: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(
-                width: 21,
-                height: 21,
-                child: CustomPaint(
-                  painter: _RingGauge(level, tone, ink),
-                  child: Center(
-                    child: charging
-                        ? Icon(LucideIcons.zap, size: 9, color: tone)
-                        : Container(
-                            width: 4.5,
-                            height: 8,
-                            decoration: BoxDecoration(
-                                borderRadius: R.rPill, color: ink.withValues(alpha: 0.55))),
-                  ),
-                ),
+        child: Container(
+          height: 32,
+          // FigCraft: 112 pt wide; longer readings ("100%", "12d") still fit.
+          constraints: const BoxConstraints(minWidth: 112),
+          padding: const EdgeInsets.only(left: 7, right: S.x3),
+          decoration: O.glass(!sky.light, radius: R.rPill),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            GlowRing(
+              value: level,
+              color: tone,
+              size: 18,
+              thick: .22,
+              child: charging ? Icon(LucideIcons.zap, size: 9, color: tone) : null,
+            ),
+            const SizedBox(width: S.x2),
+            Text('${percent.round()}%', style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w700)),
+            if (dayText != null) ...[
+              Container(
+                width: 1,
+                height: 14,
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                color: ink.withValues(alpha: .2),
               ),
-              const SizedBox(width: S.x2),
-              Text('${percent.round()}', style: F.n17.copyWith(color: ink, fontFamily: F.title.fontFamily, fontWeight: FontWeight.w400)),
-              Text('%', style: F.over.copyWith(color: ink.withValues(alpha: 0.6), fontWeight: FontWeight.w400)),
-            ]),
-          ),
+              Text(dayText, style: F.cap.copyWith(color: ink.withValues(alpha: .6), fontWeight: FontWeight.w700)),
+            ],
+          ]),
         ),
       ),
     );
   }
-}
-
-class _RingGauge extends CustomPainter {
-  final double level;
-  final Color tone, ink;
-  _RingGauge(this.level, this.tone, this.ink);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = (Offset.zero & size).deflate(1.5);
-    canvas.drawCircle(r.center, r.width / 2, Paint()..color = ink.withValues(alpha: 0.06));
-    canvas.drawCircle(r.center, r.width / 2,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = ink.withValues(alpha: 0.14));
-    canvas.drawArc(
-        r,
-        -math.pi / 2,
-        2 * math.pi * math.max(0.03, level),
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round
-          ..color = tone);
-  }
-
-  @override
-  bool shouldRepaint(_RingGauge o) => o.level != level || o.tone != tone || o.ink != ink;
 }
 
 /// The glass surface the pill and the round header button share.
@@ -663,25 +640,9 @@ class _GlassShape extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final ink = sky.ink;
-    final hi = sky.light ? C.white : SkyModel.lightInk;
+    // Observatory glass, no drop shadow (it shows through as a slab).
     return Container(
-      decoration: BoxDecoration(
-        shape: circle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: circle ? null : R.rPill,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            hi.withValues(alpha: sky.light ? 0.45 : 0.12),
-            ink.withValues(alpha: sky.light ? 0.04 : 0.05),
-          ],
-        ),
-        border: Border.all(color: hi.withValues(alpha: sky.light ? 0.7 : 0.22), width: 0.7),
-        boxShadow: [
-          BoxShadow(color: SkyModel.darkInk.withValues(alpha: sky.light ? 0.08 : 0.3), blurRadius: 12, offset: const Offset(0, 5)),
-        ],
-      ),
+      decoration: O.glass(!sky.light, radius: R.rPill, strong: true),
       child: child,
     );
   }

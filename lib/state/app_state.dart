@@ -473,6 +473,14 @@ class AppState extends ChangeNotifier {
   /// pre-gate (it runs off the ~1 Hz engine-state pipeline).
   int? _lastForecastGateMin;
 
+  /// Days until the band is empty at its measured drain rate, from the same
+  /// [BatteryForecaster] the overnight warning uses. Null whenever the
+  /// forecaster abstains (too few or too short a discharge run, charging) —
+  /// never a guess. Refreshed at most every 30 minutes off the device state.
+  double? get batteryDaysLeft => _batteryDaysLeft;
+  double? _batteryDaysLeft;
+  DateTime? _batteryDaysAt;
+
   /// Last time the overnight battery forecast ran. `_onEngineState` fires on
   /// every device-state update, and the forecast reads a few hundred rows, so
   /// it is throttled rather than run per tick. The user-visible fire-once
@@ -4779,6 +4787,38 @@ class AppState extends ChangeNotifier {
   /// lands under the reserve, and never on an abstention — an unknown rate must
   /// stay silent, because the user can always read the battery number
   /// themselves and a false "you're fine" is worse than no message at all.
+  Future<void> _refreshBatteryDaysLeft() async {
+    final now = DateTime.now();
+    final last = _batteryDaysAt;
+    if (last != null && now.difference(last) < const Duration(minutes: 30)) return;
+    _batteryDaysAt = now;
+    try {
+      final rows = await LocalDb.recentBandBatterySamples(limit: 400);
+      final samples = <BatterySample>[
+        for (final r in rows)
+          if (r['battery_pct'] != null && r['ts'] != null)
+            BatterySample(
+              tsSec: (r['ts'] as num).toInt(),
+              pct: (r['battery_pct'] as num).toDouble(),
+              charging: (r['charging'] as num?)?.toInt() == 1,
+            ),
+      ];
+      const forecaster = BatteryForecaster();
+      final f = forecaster.forecast(
+          samples: samples, now: now, wakeAt: now.add(const Duration(hours: 12)));
+      final empty = f.predictedEmptyAt;
+      final next = (f.note != null || empty == null || !empty.isAfter(now))
+          ? null
+          : empty.difference(now).inMinutes / (60 * 24);
+      if (next != _batteryDaysLeft) {
+        _batteryDaysLeft = next;
+        notifyListeners();
+      }
+    } catch (_) {
+      // A failed read leaves the last honest value (or none) in place.
+    }
+  }
+
   Future<void> _maybeWarnOvernightBattery() async {
     try {
       final now = DateTime.now();
@@ -5136,6 +5176,7 @@ class AppState extends ChangeNotifier {
     // A fresh battery reading is exactly when the overnight forecast is worth
     // re-running — and only then, so this costs nothing on idle ticks.
     unawaited(_maybeWarnOvernightBattery());
+    unawaited(_refreshBatteryDaysLeft());
     // Heal a stale/garbled persisted serial: once the band reports a clean serial
     // (HELLO body, fixed offset), persist it so the disconnected display stops
     // showing any old "?*" junk left by a previous build. HEAL ONLY — see

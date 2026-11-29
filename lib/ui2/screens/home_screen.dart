@@ -2450,7 +2450,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               hijri: day?.hijriText,
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (battery != null)
-                  SukunBatteryPill(sky: sky, percent: battery.$1, charging: battery.$2),
+                  SukunBatteryPill(sky: sky, percent: battery.$1, charging: battery.$2, days: app.batteryDaysLeft),
                 const SizedBox(width: S.x2),
                 SukunGlassButton(
                   sky: sky,
