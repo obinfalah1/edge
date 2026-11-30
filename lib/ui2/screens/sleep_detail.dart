@@ -529,8 +529,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return Stack(children: [
         page,
         Positioned(
-          left: 0,
-          right: 0,
+          left: S.x4,
+          right: S.x4,
           bottom: MediaQuery.paddingOf(c).bottom + S.x2,
           child: Center(child: pinned),
         ),
@@ -1149,7 +1149,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(LucideIcons.heart, size: 15, color: p.on(C.red)),
               const SizedBox(width: S.x2),
-              Text('Resting heart rate', style: FO.cardHead.copyWith(color: p.ink)),
+              Flexible(child: Text('Resting heart rate', style: FO.cardHead.copyWith(color: p.ink))),
             ]),
             const SizedBox(height: S.x2),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1220,7 +1220,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(LucideIcons.chevronUp, size: 18, color: p.ink2),
               const SizedBox(width: S.x2),
-              Text('Swipe up for full details', style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+              Flexible(
+                child: Text('Swipe up for full details',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+              ),
             ]),
           ),
         ),
