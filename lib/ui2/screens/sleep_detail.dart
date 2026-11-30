@@ -1124,12 +1124,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       _BreathingSky(breathsPerMin: _breaths(n)),
       if (_tonightLine(d) case final line?)
         Padding(
-          padding: const EdgeInsets.only(top: S.x2),
+          padding: const EdgeInsets.only(top: S.x1),
           child: Text(line, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
         ),
 
       if (stages.isNotEmpty) ...[
-        const SizedBox(height: S.x5),
+        const SizedBox(height: S.x4),
         _StageLanes(
           runs: stages,
           fajr: fajr?.$1,
@@ -1140,7 +1140,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ),
       ],
 
-      const SizedBox(height: S.x4),
+      const SizedBox(height: S.x3),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if ((n['in_bed_min'] as num?) case final b?) Expanded(child: quiet('In bed', hm(b))),
         if (awake != null) Expanded(child: quiet('Awake', hm(awake))),
@@ -3293,22 +3293,6 @@ class _LanesPainter extends CustomPainter {
     // Fajr's line goes behind the bars, so no stretch is crossed out by it;
     // only its dot sits in front, above the rows.
     const bar = 16.0;
-    if (fajr case final f?) {
-      final x = f * size.width;
-      // The line stops short of any bar it would cross (a small gap above and
-      // below), so no stretch of the night is drawn over.
-      final cuts = <(double, double)>[
-        for (final (a, b, st) in runs)
-          if (a * size.width - 2 <= x && b * size.width + 2 >= x) (_y(st) - bar / 2 - 3, _y(st) + bar / 2 + 3),
-      ]..sort((p, q) => p.$1.compareTo(q.$1));
-      var y0 = 18.0;
-      final line = Paint()..color = gold.withValues(alpha: .55)..strokeWidth = 1.2;
-      for (final (top, bottom) in cuts) {
-        if (top > y0) canvas.drawLine(Offset(x, y0), Offset(x, top), line);
-        y0 = math.max(y0, bottom);
-      }
-      if (size.height > y0) canvas.drawLine(Offset(x, y0), Offset(x, size.height), line);
-    }
     for (final (a, b, st) in runs) {
       final col = Hypnogram.pigment[st]!;
       final r = Rect.fromLTRB(a * size.width, _y(st) - bar / 2, math.max(a * size.width + 3, b * size.width), _y(st) + bar / 2);
@@ -3316,8 +3300,11 @@ class _LanesPainter extends CustomPainter {
       canvas.drawRRect(rr.inflate(1.5), Paint()..color = col.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
       canvas.drawRRect(rr, Paint()..color = col);
     }
+    // Fajr's pin sits on top of the night (owner's choice).
     if (fajr case final f?) {
-      canvas.drawCircle(Offset(f * size.width, 18), 4, Paint()..color = gold);
+      final x = f * size.width;
+      canvas.drawLine(Offset(x, 18), Offset(x, size.height), Paint()..color = gold.withValues(alpha: .7)..strokeWidth = 1.2);
+      canvas.drawCircle(Offset(x, 18), 4, Paint()..color = gold);
     }
   }
 
@@ -3396,7 +3383,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
         return ExcludeSemantics(
           child: SizedBox(
             width: double.infinity,
-            height: 116,
+            height: 138,
             child: Stack(alignment: Alignment.center, children: [
               Positioned.fill(
                 child: RepaintBoundary(
@@ -3415,7 +3402,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                       scale: 1 + .025 * b,
                       child: Image.asset(
                           'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                          width: 50, height: 50, filterQuality: FilterQuality.high),
+                          width: 84, height: 84, filterQuality: FilterQuality.high),
                     );
                   },
                 ),
@@ -3443,7 +3430,7 @@ class _BreathPainter extends CustomPainter {
             .createShader(Rect.fromCircle(center: at, radius: r)));
     if (sky.isNight) {
       // A wide soft halo that breathes, and a few stars twinkling slowly.
-      glow(c, 58 + 9 * b, O.pearl, .16 + .12 * b);
+      glow(c, 92 + 12 * b, O.pearl, .16 + .12 * b);
       final rnd = math.Random(9);
       for (var i = 0; i < 9; i++) {
         final at = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
@@ -3470,9 +3457,9 @@ class _BreathPainter extends CustomPainter {
     final halo = Color.lerp(O.sunHalo, O.sunsetRed, warm)!;
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, 0, size.width, horizon));
-    glow(sun, 54 + 10 * b, halo, .30 + .18 * b);
-    glow(sun, 28 + 4 * b, core, .55 + .2 * b);
-    canvas.drawCircle(sun, 15, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 15)));
+    glow(sun, 86 + 14 * b, halo, .30 + .18 * b);
+    glow(sun, 46 + 6 * b, core, .55 + .2 * b);
+    canvas.drawCircle(sun, 26, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 26)));
     canvas.restore();
     // The horizon line, brighter right under the sun.
     canvas.drawLine(Offset(size.width * .12, horizon), Offset(size.width * .88, horizon),
