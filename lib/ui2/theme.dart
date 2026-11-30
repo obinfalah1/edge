@@ -449,6 +449,9 @@ class Motion {
   static const base = Duration(milliseconds: 180);
   static const slow = Duration(milliseconds: 280);
 
+  /// A page of content giving way to the next (the Sleep page's nights).
+  static const page = Duration(milliseconds: 420);
+
   /// The Today sea's frame step: ~15 fps is plenty for slow water. Ambient,
   /// so it stops under reduced motion (see SukunSea).
   static const seaFrame = Duration(milliseconds: 66);

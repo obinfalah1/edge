@@ -540,8 +540,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       final newer = i > 0 ? days[i - 1] : null;
       final l = AppLocalizations.of(c);
       return SwipeSides(
-        onEarlier: older == null ? null : () => _goDay(older),
-        onLater: newer == null ? null : () => _goDay(newer),
+        onEarlier: older == null ? null : () { _swipeDir = -1; _goDay(older); },
+        onLater: newer == null ? null : () { _swipeDir = 1; _goDay(newer); },
         earlierLabel: l?.metricDetailPreviousDay ?? 'Previous day',
         laterLabel: l?.metricDetailNextDay ?? 'Next day',
         child: _frame(c, title, body, sub: sub, pinned: pinned),
@@ -909,8 +909,37 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '',
         pinned: SleepDetail.debugDetailsInline ? null : _detailsHandle(c),
         swipeDays: (_day ?? d.day, d.days), [
-      ..._dateLine(c, _day ?? d.day, d.days),
-      if (SleepDetail.debugDetailsInline) ..._details(c) else _simple(c, p, d, n),
+      if (SleepDetail.debugDetailsInline) ...[
+        ..._dateLine(c, _day ?? d.day, d.days),
+        ..._details(c),
+      ] else
+        // A swipe to another night glides: the new night comes in from the
+        // side the finger went toward while the old one fades away.
+        AnimatedSwitcher(
+          duration: motion(c, Motion.page),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
+          transitionBuilder: (child, anim) {
+            final incoming = child.key == ValueKey(d.day);
+            final from = Offset((incoming ? .18 : -.18) * _swipeDir, 0);
+            return FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(begin: from, end: Offset.zero).animate(anim),
+                child: child,
+              ),
+            );
+          },
+          child: Column(
+            key: ValueKey(d.day),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ..._dateLine(c, _day ?? d.day, d.days),
+              _simple(c, p, d, n),
+            ],
+          ),
+        ),
     ]);
   }
 
@@ -1235,6 +1264,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   }
 
   bool _sheetOpen = false;
+
+  /// Which way the last day swipe went: 1 to a later night, -1 to an earlier
+  /// one; the new night slides in from that side.
+  int _swipeDir = 1;
 
   void _openDetails(BuildContext c) {
     // A swipe and the tap that ends it must not stack two sheets.

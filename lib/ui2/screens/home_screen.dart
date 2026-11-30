@@ -105,6 +105,11 @@ const pad = EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16 + S.x8);
 void go(BuildContext c, Widget w) => Navigator.of(c)
     .push(themedRoute((_) => w, name: w.runtimeType.toString()));
 
+/// Like [go], but the page rises from the bottom (and goes back down): for a
+/// page opened by a swipe up, so it moves the way the finger did.
+void goUp(BuildContext c, Widget w) => Navigator.of(c)
+    .push(themedRoute((_) => w, name: w.runtimeType.toString(), fullscreenDialog: true));
+
 /// The repo, or null when there is no AppState above us — which is the case in
 /// every golden. A screen with no repo renders its absent states, which is
 /// exactly what we want a golden to capture.
@@ -2515,7 +2520,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               child: SukunMoreHint(
                 sky: sky,
                 label: 'Your day',
-                onTap: () => go(c, const HomeScreen(details: true)),
+                onTap: () => goUp(c, const HomeScreen(details: true)),
               ),
             )),
           ]);
@@ -2556,7 +2561,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               _yourDayOpening = false;
             } else if (over > 64 && n.dragDetails != null && !_yourDayOpening) {
               _yourDayOpening = true;
-              go(c, const HomeScreen(details: true));
+              goUp(c, const HomeScreen(details: true));
             }
             return false;
           },
