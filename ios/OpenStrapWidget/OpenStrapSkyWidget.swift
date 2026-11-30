@@ -1,0 +1,547 @@
+//
+//  OpenStrapSkyWidget.swift
+//  OpenStrapWidget
+//
+//  The Observatory widget: Today's sky on the home and lock screen. The next
+//  prayer as a big serif countdown, the sun or moon on its half circle, the
+//  five prayers with the next one lit, the Fajr alarm and the three rings —
+//  the same look as the app's Today (FigCraft design, 2026-11-30).
+//
+//  Everything it shows was published by the app (`WidgetService.pushSky` and
+//  `WidgetService.push`): prayer times from the cache the Fajr fetch fills, the
+//  alarm the band holds, the rings as the app resolved them. The widget only
+//  lays them out and moves the countdown along its own timeline.
+//
+
+import SwiftUI
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
+
+// MARK: - PREVIEW-BEGIN (plain SwiftUI: also rendered on a Mac for previews)
+
+struct SkyTime { let name: String; let at: Date; let sunrise: Bool }
+
+struct SkyRing { let label: String; let value: String?; let frac: Double; let color: Color }
+
+struct SkyData {
+  var times: [SkyTime]
+  var hijri: String
+  var fajrNext: Date?
+  var fajrEnabled: Bool
+  var onBand: Bool
+  var offset: Int
+  var battPct: Int        // -1 = unknown
+  var battDays: Double    // < 0 = unknown
+  var rings: [SkyRing]
+
+  static let empty = SkyData(times: [], hijri: "", fajrNext: nil, fajrEnabled: false, onBand: false,
+                             offset: 0, battPct: -1, battDays: -1, rings: [])
+}
+
+enum SkyFamily { case small, medium, large, rectangular, circular, inline }
+
+enum SkyLook {
+  static func c(_ hex: Int, _ a: Double = 1) -> Color {
+    Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
+          blue: Double(hex & 0xFF) / 255, opacity: a)
+  }
+  static let pearl = c(0xF3EDE2), ink = c(0x1B2233)
+  static let champagne = c(0xE8CFA0), bronze = c(0x86652B), onGold = c(0x1A1408)
+  static let ember = c(0xFF9A4A), emberDeep = c(0xFF7A3A), emberLight = c(0xFFB36B)
+  static let mint = c(0x7FE0C2), amber = c(0xF5B75A), peri = c(0x9AA8FF)
+  static let gold = LinearGradient(colors: [c(0xF6E2B8), c(0xD4A866)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+  static func serif(_ size: CGFloat, _ w: Font.Weight = .light) -> Font { .system(size: size, weight: w, design: .serif) }
+  static func ui(_ size: CGFloat, _ w: Font.Weight = .semibold) -> Font { .system(size: size, weight: w) }
+}
+
+/// The sky at a moment: the same phases and colours as the app's Today sky.
+struct SkyState {
+  enum Phase { case night, fajr, dawn, morning, noon, afternoon, sunset, dusk }
+  let phase: Phase
+  let top, middle, horizon: Color
+  /// 0 rising … 1 setting, for the body on the half circle.
+  let progress: Double
+  var isNight: Bool { phase == .night || phase == .fajr || phase == .dusk }
+  var light: Bool { phase == .morning || phase == .noon || phase == .afternoon }
+  var ink: Color { light ? SkyLook.ink : SkyLook.pearl }
+  var accent: Color { light ? SkyLook.bronze : SkyLook.champagne }
+
+  static func at(_ now: Date, _ times: [SkyTime]) -> SkyState {
+    let cal = Calendar.current
+    let today = times.filter { cal.isDate($0.at, inSameDayAs: now) }
+    func t(_ n: String) -> Date? { today.first { $0.name == n }?.at }
+    guard let fajr = t("Fajr"), let rise = t("Sunrise"), let dhuhr = t("Dhuhr"),
+          let asr = t("Asr"), let maghrib = t("Maghrib"), let isha = t("Isha") else {
+      return make(.night, 0.5)
+    }
+    let m: (Double) -> TimeInterval = { $0 * 60 }
+    let dayProgress = min(max(now.timeIntervalSince(rise) / maghrib.timeIntervalSince(rise), 0), 1)
+    // By night the moon crosses from Maghrib to the next sunrise.
+    let nightProgress: Double = {
+      if now >= maghrib {
+        let nextRise = times.first { $0.sunrise && $0.at > now }?.at ?? rise.addingTimeInterval(86400)
+        return min(max(now.timeIntervalSince(maghrib) / nextRise.timeIntervalSince(maghrib), 0), 1)
+      }
+      let lastMaghrib = maghrib.addingTimeInterval(-86400)
+      return min(max(now.timeIntervalSince(lastMaghrib) / rise.timeIntervalSince(lastMaghrib), 0), 1)
+    }()
+    switch now {
+    case ..<fajr: return make(.night, nightProgress)
+    case ..<rise.addingTimeInterval(-m(20)): return make(.fajr, nightProgress)
+    case ..<rise.addingTimeInterval(m(40)): return make(.dawn, dayProgress)
+    case ..<dhuhr.addingTimeInterval(-m(60)): return make(.morning, dayProgress)
+    case ..<asr: return make(.noon, dayProgress)
+    case ..<maghrib.addingTimeInterval(-m(50)): return make(.afternoon, dayProgress)
+    case ..<maghrib.addingTimeInterval(m(20)): return make(.sunset, dayProgress)
+    case ..<isha: return make(.dusk, nightProgress)
+    default: return make(.night, nightProgress)
+    }
+  }
+
+  private static func make(_ p: Phase, _ progress: Double) -> SkyState {
+    func c(_ hex: Int) -> Color { SkyLook.c(hex) }
+    switch p {
+    case .night: return SkyState(phase: p, top: c(0x02070A), middle: c(0x061A20), horizon: c(0x0D2C33), progress: progress)
+    case .fajr: return SkyState(phase: p, top: c(0x060C20), middle: c(0x161F45), horizon: c(0x4A4570), progress: progress)
+    case .dawn: return SkyState(phase: p, top: c(0x1F2C52), middle: c(0x6A6386), horizon: c(0xE9AD8C), progress: progress)
+    case .morning: return SkyState(phase: p, top: c(0x9CC3E6), middle: c(0xC9DFEE), horizon: c(0xFBE3BD), progress: progress)
+    case .noon: return SkyState(phase: p, top: c(0x8FBCE6), middle: c(0xC2DCEF), horizon: c(0xF2E9D8), progress: progress)
+    case .afternoon: return SkyState(phase: p, top: c(0xA7C3DE), middle: c(0xE6DCCB), horizon: c(0xF6D3A2), progress: progress)
+    case .sunset: return SkyState(phase: p, top: c(0x283152), middle: c(0x96696A), horizon: c(0xF0A46C), progress: progress)
+    case .dusk: return SkyState(phase: p, top: c(0x0A1530), middle: c(0x272A50), horizon: c(0x775066), progress: progress)
+    }
+  }
+}
+
+struct SkyBackground: View {
+  let sky: SkyState
+  var body: some View {
+    ZStack {
+      LinearGradient(colors: [sky.top, sky.middle, sky.horizon], startPoint: .top, endPoint: .bottom)
+      if sky.isNight {
+        Canvas { ctx, size in
+          var g = SystemRandomNumberGenerator.seeded(7)
+          for _ in 0..<36 {
+            let x = Double.random(in: 0...1, using: &g) * size.width
+            let y = Double.random(in: 0...0.75, using: &g) * size.height
+            let r = Double.random(in: 0.4...1.1, using: &g)
+            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)),
+                     with: .color(.white.opacity(Double.random(in: 0.25...0.8, using: &g))))
+          }
+        }
+      }
+    }
+  }
+}
+
+/// A tiny deterministic generator so the stars never jump between refreshes.
+extension SystemRandomNumberGenerator {
+  static func seeded(_ s: UInt64) -> SeededGen { SeededGen(state: s &* 0x9E3779B97F4A7C15) }
+}
+struct SeededGen: RandomNumberGenerator {
+  var state: UInt64
+  mutating func next() -> UInt64 {
+    state &+= 0x9E3779B97F4A7C15
+    var z = state
+    z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+    z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+    return z ^ (z >> 31)
+  }
+}
+
+/// The half circle on the horizon with the sun (by day) or the moon (by night).
+struct SkyArc: View {
+  let sky: SkyState
+  var bodySize: CGFloat = 22
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width, h = geo.size.height
+      let horizon = h - 2
+      let r = min(w / 2 - 4, horizon - bodySize / 2)
+      let point: (Double) -> CGPoint = { f in
+        let a = Double.pi * f
+        return CGPoint(x: w / 2 - r * cos(a), y: horizon - r * sin(a))
+      }
+      ZStack {
+        if sky.isNight {
+          Rectangle().fill(LinearGradient(colors: [SkyLook.c(0x1A1830, 0.92), SkyLook.c(0x080A14, 0.96)],
+                                           startPoint: .top, endPoint: .bottom))
+            .frame(width: w + 40, height: 400).position(x: w / 2, y: horizon + 200)
+        }
+        Rectangle().fill(sky.ink.opacity(0.25)).frame(width: w, height: 0.7).position(x: w / 2, y: horizon)
+        ForEach(0..<41, id: \.self) { i in
+          let f = Double(i) / 40
+          let behind = f < sky.progress - 0.02
+          let ahead = f > sky.progress + 0.04
+          if behind || ahead {
+            Circle()
+              .fill((behind ? (sky.isNight ? SkyLook.pearl : SkyLook.bronze) : sky.ink)
+                .opacity(behind ? 0.12 + 0.55 * pow(f / max(sky.progress, 0.01), 2) : 0.28))
+              .frame(width: behind ? 2.2 : 1.6, height: behind ? 2.2 : 1.6)
+              .position(point(f))
+          }
+        }
+        let p = point(sky.progress)
+        if sky.isNight {
+          // The moon: lit on the side facing the sun below the horizon.
+          Circle()
+            .fill(LinearGradient(stops: [.init(color: SkyLook.c(0xEFEEE6), location: 0),
+                                         .init(color: SkyLook.c(0xB9B9B2), location: 0.55),
+                                         .init(color: SkyLook.c(0x3A3B40), location: 0.95)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .frame(width: bodySize, height: bodySize)
+            .shadow(color: .white.opacity(0.35), radius: 8)
+            .position(p)
+        } else {
+          Circle()
+            .fill(RadialGradient(colors: [SkyLook.c(0xFFD27A), SkyLook.c(0xFF8A1E)], center: .center,
+                                 startRadius: 0, endRadius: bodySize * 0.6))
+            .frame(width: bodySize, height: bodySize)
+            .shadow(color: SkyLook.c(0xFF9A2E).opacity(0.8), radius: 10)
+            .position(p)
+        }
+      }
+    }
+  }
+}
+
+struct SkyModelNext {
+  let name: String
+  let at: Date
+  static func after(_ now: Date, _ times: [SkyTime]) -> SkyModelNext? {
+    guard let t = times.filter({ !$0.sunrise && $0.at > now }).min(by: { $0.at < $1.at }) else { return nil }
+    return SkyModelNext(name: t.name, at: t.at)
+  }
+}
+
+func skyClock(_ d: Date) -> String {
+  let f = DateFormatter(); f.dateFormat = "h:mm"; return f.string(from: d)
+}
+func skyMeridiem(_ d: Date) -> String {
+  let f = DateFormatter(); f.dateFormat = "a"; return f.string(from: d)
+}
+
+struct SkyCountdown: View {
+  let next: SkyModelNext
+  let now: Date
+  let sky: SkyState
+  var big: CGFloat = 54
+  var body: some View {
+    let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
+    let h = left / 60, m = left % 60
+    VStack(alignment: .leading, spacing: 0) {
+      Text("\(next.name.uppercased()) IN")
+        .font(SkyLook.ui(big < 40 ? 9 : 10, .bold)).tracking(1.8).foregroundStyle(sky.accent)
+      HStack(alignment: .firstTextBaseline, spacing: 1) {
+        if h > 0 {
+          Text("\(h)").font(SkyLook.serif(big))
+          Text("h").font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55).padding(.trailing, 4)
+          Text(String(format: "%02d", m)).font(SkyLook.serif(big))
+          Text("m").font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55)
+        } else {
+          Text("\(m)").font(SkyLook.serif(big * 1.15))
+          Text("min").font(SkyLook.serif(big * 0.38)).opacity(0.55).padding(.leading, 3)
+        }
+      }
+      .foregroundStyle(sky.ink)
+      .lineLimit(1).minimumScaleFactor(0.5)
+      Text("at \(skyClock(next.at)) \(skyMeridiem(next.at))")
+        .font(SkyLook.ui(big < 40 ? 10 : 11)).foregroundStyle(sky.ink.opacity(0.7))
+    }
+  }
+}
+
+struct SkyRail: View {
+  let times: [SkyTime]
+  let next: String?
+  let sky: SkyState
+  let now: Date
+  var compact = false
+  var body: some View {
+    let today = times.filter { !$0.sunrise && Calendar.current.isDate($0.at, inSameDayAs: now) }
+    HStack(spacing: 0) {
+      ForEach(Array(today.enumerated()), id: \.offset) { _, t in
+        let lit = t.name == next
+        VStack(spacing: 1) {
+          Text(t.name).font(SkyLook.ui(compact ? 9 : 10.5, .bold))
+          Text(skyClock(t.at)).font(SkyLook.serif(compact ? 13 : 15, .medium))
+        }
+        .foregroundStyle(lit ? SkyLook.onGold : sky.ink.opacity(t.at < now && !lit ? 0.62 : 0.82))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, compact ? 5 : 7)
+        .background {
+          if lit {
+            RoundedRectangle(cornerRadius: compact ? 12 : 16).fill(SkyLook.gold)
+              .shadow(color: SkyLook.champagne.opacity(0.4), radius: 8)
+          }
+        }
+      }
+    }
+    .padding(3)
+    .background(RoundedRectangle(cornerRadius: compact ? 15 : 20)
+      .fill(sky.light ? Color.white.opacity(0.62) : Color.white.opacity(0.08))
+      .overlay(RoundedRectangle(cornerRadius: compact ? 15 : 20)
+        .stroke(sky.light ? SkyLook.ink.opacity(0.10) : Color.white.opacity(0.18), lineWidth: 0.8)))
+  }
+}
+
+struct SkyStone: View {
+  let ring: SkyRing
+  let sky: SkyState
+  var size: CGFloat = 34
+  var body: some View {
+    VStack(spacing: 3) {
+      ZStack {
+        Circle().stroke(sky.ink.opacity(0.12), lineWidth: size * 0.065)
+        if ring.frac > 0 {
+          Circle().trim(from: 0, to: min(ring.frac, 1))
+            .stroke(ring.color, style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .shadow(color: ring.color.opacity(0.5), radius: 3)
+        }
+        Text(ring.value ?? "–").font(SkyLook.ui(size * 0.27, .heavy)).foregroundStyle(sky.ink)
+          .minimumScaleFactor(0.6).lineLimit(1).padding(3)
+      }
+      .frame(width: size, height: size)
+      Text(ring.label.uppercased()).font(SkyLook.ui(7, .heavy)).tracking(1)
+        .foregroundStyle(sky.light ? sky.ink.opacity(0.6) : ring.color).lineLimit(1)
+    }
+  }
+}
+
+struct SkyFajrRow: View {
+  let data: SkyData
+  let sky: SkyState
+  let now: Date
+  var body: some View {
+    HStack(spacing: 10) {
+      Circle().fill(LinearGradient(colors: [SkyLook.emberLight, SkyLook.emberDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .frame(width: 34, height: 34)
+        .overlay(Image(systemName: "alarm").font(.system(size: 15, weight: .semibold)).foregroundStyle(SkyLook.c(0x1A0E05)))
+        .shadow(color: SkyLook.ember.opacity(0.5), radius: 8)
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Fajr alarm").font(SkyLook.serif(16, .medium)).foregroundStyle(sky.ink)
+        HStack(spacing: 5) {
+          Circle().fill(data.fajrEnabled && data.onBand ? SkyLook.mint : SkyLook.champagne).frame(width: 6, height: 6)
+          Text(!data.fajrEnabled ? "Off" : (data.onBand ? "On your band · +\(data.offset) min" : "Not on the band yet"))
+            .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.62)).lineLimit(1)
+        }
+      }
+      Spacer(minLength: 4)
+      if data.fajrEnabled, let at = data.fajrNext {
+        VStack(alignment: .trailing, spacing: 0) {
+          HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(skyClock(at)).font(SkyLook.serif(24, .regular))
+            Text(skyMeridiem(at)).font(SkyLook.ui(9, .bold)).opacity(0.6)
+          }
+          Text(Calendar.current.isDate(at, inSameDayAs: now) ? "Today" : "Tomorrow")
+            .font(SkyLook.ui(9, .bold)).opacity(0.5)
+        }
+        .foregroundStyle(sky.ink)
+      }
+    }
+    .padding(.horizontal, 10).padding(.vertical, 8)
+    .background(RoundedRectangle(cornerRadius: 20)
+      .fill(sky.light ? Color.white.opacity(0.62) : Color.white.opacity(0.08))
+      .overlay(RoundedRectangle(cornerRadius: 20)
+        .stroke(sky.light ? SkyLook.ink.opacity(0.10) : Color.white.opacity(0.18), lineWidth: 0.8)))
+  }
+}
+
+/// The widget's face for one moment and one family.
+struct SkyWidgetFace: View {
+  let data: SkyData
+  let now: Date
+  let family: SkyFamily
+
+  var body: some View {
+    let sky = SkyState.at(now, data.times)
+    let next = SkyModelNext.after(now, data.times)
+    switch family {
+    case .small:
+      VStack(alignment: .leading, spacing: 0) {
+        if let next { SkyCountdown(next: next, now: now, sky: sky, big: 36) } else { noTimes(sky) }
+        Spacer(minLength: 0)
+        SkyArc(sky: sky, bodySize: 18).frame(height: 66)
+      }
+      .padding(14)
+    case .medium:
+      VStack(spacing: 8) {
+        HStack(alignment: .top) {
+          if let next { SkyCountdown(next: next, now: now, sky: sky, big: 46) } else { noTimes(sky) }
+          Spacer(minLength: 6)
+          HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 34) } }
+        }
+        Spacer(minLength: 0)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, compact: true)
+      }
+      .padding(14)
+    case .large:
+      VStack(spacing: 10) {
+        HStack(alignment: .top) {
+          if let next { SkyCountdown(next: next, now: now, sky: sky, big: 54) } else { noTimes(sky) }
+          Spacer(minLength: 6)
+          HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 36) } }
+        }
+        SkyArc(sky: sky, bodySize: 26).frame(maxHeight: .infinity)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now)
+        SkyFajrRow(data: data, sky: sky, now: now)
+      }
+      .padding(16)
+    case .rectangular:
+      if let next {
+        let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
+        VStack(alignment: .leading, spacing: 0) {
+          Text("\(next.name.uppercased()) IN").font(SkyLook.ui(10, .bold)).tracking(1.2)
+          Text(left >= 60 ? "\(left / 60)h \(String(format: "%02d", left % 60))m" : "\(left) min")
+            .font(SkyLook.serif(24, .regular))
+          Text("at \(skyClock(next.at)) \(skyMeridiem(next.at))").font(SkyLook.ui(11)).opacity(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        Text("Prayer times appear once the app has fetched them").font(SkyLook.ui(11))
+      }
+    case .circular:
+      if let next {
+        let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
+        VStack(spacing: 0) {
+          Text(next.name).font(SkyLook.ui(9, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+          Text(left >= 60 ? "\(left / 60)h\(String(format: "%02d", left % 60))" : "\(left)m")
+            .font(SkyLook.serif(16, .medium)).minimumScaleFactor(0.6)
+        }
+      } else {
+        Image(systemName: "moon.stars")
+      }
+    case .inline:
+      if let next {
+        let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
+        Text("\(next.name) in \(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left) min") · \(skyClock(next.at))")
+      } else {
+        Text("Prayer times")
+      }
+    }
+  }
+
+  private func noTimes(_ sky: SkyState) -> some View {
+    Text("Prayer times appear once the app has fetched them")
+      .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.75))
+  }
+}
+
+// MARK: - PREVIEW-END
+
+#if canImport(WidgetKit) && os(iOS)
+
+enum SkyStore {
+  static func read() -> SkyData {
+    let d = UserDefaults(suiteName: SW.appGroup)
+    var times: [SkyTime] = []
+    if let raw = d?.string(forKey: "sky_times"), let json = raw.data(using: .utf8),
+       let list = try? JSONSerialization.jsonObject(with: json) as? [[String: Any]] {
+      for e in list {
+        guard let n = e["n"] as? String, let t = (e["t"] as? NSNumber)?.doubleValue else { continue }
+        times.append(SkyTime(name: n, at: Date(timeIntervalSince1970: t), sunrise: (e["r"] as? NSNumber)?.intValue == 1))
+      }
+    }
+    let fajr = d?.object(forKey: "fajr_next") as? Int ?? -1
+    let snap = SW.read()
+    func ring(_ label: String, _ r: SW.RingData, _ color: Color) -> SkyRing {
+      SkyRing(label: label, value: r.measured ? r.value : nil, frac: r.measured ? max(r.frac, 0) : 0, color: color)
+    }
+    return SkyData(
+      times: times.sorted { $0.at < $1.at },
+      hijri: d?.string(forKey: "sky_hijri") ?? "",
+      fajrNext: fajr > 0 ? Date(timeIntervalSince1970: Double(fajr)) : nil,
+      fajrEnabled: d?.bool(forKey: "fajr_enabled") ?? false,
+      onBand: d?.bool(forKey: "fajr_on_band") ?? false,
+      offset: d?.object(forKey: "fajr_offset") as? Int ?? 0,
+      battPct: d?.object(forKey: "batt_pct") as? Int ?? -1,
+      battDays: d?.object(forKey: "batt_days") as? Double ?? -1,
+      rings: snap.usable
+        ? [ring("Recovery", snap.recovery, SkyLook.mint), ring("Strain", snap.strain, SkyLook.amber),
+           ring("Sleep", snap.sleep, SkyLook.peri)]
+        : [])
+  }
+
+  static let placeholder: SkyData = {
+    let cal = Calendar.current
+    let base = cal.startOfDay(for: Date())
+    func at(_ h: Int, _ m: Int) -> Date { cal.date(byAdding: .minute, value: h * 60 + m, to: base)! }
+    let times = [SkyTime(name: "Fajr", at: at(5, 19), sunrise: false), SkyTime(name: "Sunrise", at: at(6, 41), sunrise: true),
+                 SkyTime(name: "Dhuhr", at: at(12, 7), sunrise: false), SkyTime(name: "Asr", at: at(15, 9), sunrise: false),
+                 SkyTime(name: "Maghrib", at: at(17, 32), sunrise: false), SkyTime(name: "Isha", at: at(18, 50), sunrise: false)]
+    return SkyData(times: times + times.map { SkyTime(name: $0.name, at: $0.at.addingTimeInterval(86400), sunrise: $0.sunrise) },
+                   hijri: "", fajrNext: at(5, 34).addingTimeInterval(86400), fajrEnabled: true, onBand: true, offset: 15,
+                   battPct: 82, battDays: 9,
+                   rings: [SkyRing(label: "Recovery", value: "71%", frac: 0.71, color: SkyLook.mint),
+                           SkyRing(label: "Strain", value: "8.4", frac: 0.4, color: SkyLook.amber),
+                           SkyRing(label: "Sleep", value: "6h42", frac: 0.84, color: SkyLook.peri)])
+  }()
+}
+
+struct SkyEntry: TimelineEntry {
+  let date: Date
+  let data: SkyData
+}
+
+struct SkyProvider: TimelineProvider {
+  func placeholder(in context: Context) -> SkyEntry { SkyEntry(date: Date(), data: SkyStore.placeholder) }
+
+  func getSnapshot(in context: Context, completion: @escaping (SkyEntry) -> Void) {
+    let data = context.isPreview ? SkyStore.placeholder : SkyStore.read()
+    completion(SkyEntry(date: Date(), data: data))
+  }
+
+  /// One entry a minute for the next hour: the countdown ticks, the next
+  /// prayer rolls over and the sky changes phase without the app running.
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SkyEntry>) -> Void) {
+    let data = SkyStore.read()
+    let cal = Calendar.current
+    let start = cal.date(bySetting: .second, value: 0, of: Date()) ?? Date()
+    let entries = (0..<60).map { SkyEntry(date: start.addingTimeInterval(Double($0) * 60), data: data) }
+    completion(Timeline(entries: entries, policy: .after(start.addingTimeInterval(3600))))
+  }
+}
+
+struct OpenStrapSkyWidgetEntryView: View {
+  @Environment(\.widgetFamily) var family
+  var entry: SkyEntry
+
+  var body: some View {
+    let sky = SkyState.at(entry.date, entry.data.times)
+    let fam: SkyFamily = {
+      switch family {
+      case .systemMedium: return .medium
+      case .systemLarge, .systemExtraLarge: return .large
+      case .accessoryRectangular: return .rectangular
+      case .accessoryCircular: return .circular
+      case .accessoryInline: return .inline
+      default: return .small
+      }
+    }()
+    let system = fam == .small || fam == .medium || fam == .large
+    SkyWidgetFace(data: entry.data, now: entry.date, family: fam)
+      .containerBackground(for: .widget) {
+        if system { SkyBackground(sky: sky) } else { Color.clear }
+      }
+  }
+}
+
+struct OpenStrapSkyWidget: Widget {
+  let kind: String = "OpenStrapSkyWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: SkyProvider()) { entry in
+      OpenStrapSkyWidgetEntryView(entry: entry)
+    }
+    .configurationDisplayName("Sky")
+    .description("The next prayer, the sun or moon on its arc, the Fajr alarm and your rings.")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+                        .accessoryRectangular, .accessoryCircular, .accessoryInline])
+    .contentMarginsDisabled()
+  }
+}
+
+#endif

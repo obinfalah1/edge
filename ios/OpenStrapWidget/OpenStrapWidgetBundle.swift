@@ -11,6 +11,7 @@ import SwiftUI
 @main
 struct OpenStrapWidgetBundle: WidgetBundle {
     var body: some Widget {
+        OpenStrapSkyWidget()
         OpenStrapWidget()
         OpenStrapSleepWidget()
         OpenStrapOvernightWidget()
