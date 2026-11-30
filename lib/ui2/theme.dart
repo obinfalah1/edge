@@ -617,6 +617,12 @@ class O {
   static const sunGlint = Color(0xFFFFDCA6);
   static const sunsetRed = Color(0xFFFF8A5C);
   static const cloudRose = Color(0xFFE59A9A);
+  // A real sunset over the sea, top to bottom.
+  static const duskZenith = Color(0xFF1E2A5A);
+  static const duskViolet = Color(0xFF5E4A84);
+  static const duskRose = Color(0xFFC46E7E);
+  static const duskOrange = Color(0xFFF08A52);
+  static const duskGold = Color(0xFFFFC46E);
   static const tabPillLight = Color(0x141B2233);
   /// The selected tab by day (FigCraft #B07A2E).
   static const goldInk = Color(0xFFB07A2E);

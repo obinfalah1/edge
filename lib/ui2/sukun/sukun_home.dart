@@ -69,15 +69,25 @@ class _SkyPainter extends CustomPainter {
     } else {
       // The horizon colour lands on the sea line; at sunset it runs hot gold.
       final hy = a.horizonY.clamp(80.0, size.height);
-      final low = Color.lerp(k.horizon, O.sunGlint, .45 * glow)!;
+      // At sunset the sky runs the real ramp: deep blue overhead, violet,
+      // rose, orange, and gold on the sea line.
+      Color mix(Color day, Color dusk) => Color.lerp(day, dusk, glow)!;
+      final h = size.height;
       canvas.drawRect(
           r,
           Paint()
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [k.zenith, k.middle, k.horizon, low, low],
-              stops: [0, hy * .42 / size.height, hy * .86 / size.height, hy / size.height, 1],
+              colors: [
+                mix(k.zenith, O.duskZenith),
+                mix(k.middle, O.duskViolet),
+                mix(k.middle, O.duskRose),
+                mix(k.horizon, O.duskOrange),
+                mix(k.horizon, O.duskGold),
+                mix(k.horizon, O.duskGold),
+              ],
+              stops: [0, hy * .3 / h, hy * .58 / h, hy * .82 / h, hy / h, 1],
             ).createShader(r));
     }
     // Stars: fixed positions, fading out as the sky brightens.
@@ -137,14 +147,15 @@ class _SkyPainter extends CustomPainter {
           Offset.zero,
           rx,
           Paint()
+            ..blendMode = BlendMode.screen
             ..shader = RadialGradient(colors: [col.withValues(alpha: alpha), col.withValues(alpha: 0)])
                 .createShader(Rect.fromCircle(center: Offset.zero, radius: rx)));
       canvas.restore();
     }
 
-    bloom(w * 1.1, w * .55, k.horizon, .55 * glow);
-    bloom(w * .55, w * .22, O.sunGlint, .5 * glow);
-    bloom(w * .2, w * .09, C.white, .35 * glow);
+    bloom(w * 1.0, w * .42, O.sunsetRed, .55 * glow);
+    bloom(w * .5, w * .18, O.sunGlint, .8 * glow);
+    bloom(w * .18, w * .07, C.white, .55 * glow);
 
     final rnd = math.Random(31);
     for (var i = 0; i < 7; i++) {
@@ -902,7 +913,7 @@ class SukunVitals extends StatelessWidget {
   final deep = Color.lerp(sky.light ? O.seaDay : O.seaDusk, O.seaDusk, glow)!;
   // Water mirrors the sky at the horizon: at sunset it holds the gold.
   final mirror = Color.lerp(sky.colors.horizon, O.sunGlint, .3 * glow)!;
-  return (Color.lerp(mirror, deep, .55 - .45 * glow)!, deep);
+  return (Color.lerp(mirror, deep, .55 - .1 * glow)!, Color.lerp(deep, O.ink0, .25 * glow)!);
 }
 
 /// A slow-moving sea under the horizon: soft wave lines drifting sideways,
@@ -976,7 +987,7 @@ List<_Fleck> _flecks(int seed, int n) {
 }
 
 final _ripples = _flecks(11, 460);
-final _sparks = _flecks(23, 120);
+final _sparks = _flecks(23, 240);
 
 class _SeaPainter extends CustomPainter {
   final SkyState sky;
@@ -1036,9 +1047,9 @@ class _SeaPainter extends CustomPainter {
     // A low sun lays a wide warm sheen on the water under it.
     if (glow > .01 && glint) {
       canvas.save();
-      canvas.translate(glintX, 4);
-      canvas.scale(1, .3);
-      final rad = w * .55;
+      canvas.translate(glintX, 2);
+      canvas.scale(1, .22);
+      final rad = w * .36;
       canvas.drawCircle(
           Offset.zero,
           rad,
@@ -1089,16 +1100,17 @@ class _SeaPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..blendMode = BlendMode.plus;
     for (final f in _sparks) {
-      final depth = f.u * f.u;
-      final spread = (4 + 34 * depth) * (1 + .6 * glow);
-      final x = glintX + f.off * spread + math.sin(time * .6 + f.phase) * 1.5 * (.3 + depth);
-      final y = 1 + depth * band * .9;
-      final len = (2 + 14 * depth) * f.len;
-      final on = math.pow(math.max(0, math.sin(time * (1.4 + f.len) + f.phase)), 3).toDouble();
-      final fade = 1 - f.off.abs() * .8;
+      final d = math.pow(f.u, 1.6).toDouble();
+      final spread = 3 + 30 * d;
+      final x = glintX + f.off * spread + math.sin(time * .6 + f.phase) * 1.5 * (.3 + d);
+      final y = 1 + d * band;
+      final len = (2 + 16 * d) * f.len;
+      final on = .3 + .7 * math.pow(math.max(0, math.sin(time * (1.4 + f.len) + f.phase)), 3).toDouble();
+      final fade = 1 - f.off.abs() * .85;
+      final c2 = warm ? Color.lerp(col, O.sunsetRed, d * glow)! : col;
       sp
-        ..strokeWidth = .6 + 1.4 * depth
-        ..color = col.withValues(alpha: (warm ? .9 : .7) * on * fade * (1 - depth * .6));
+        ..strokeWidth = .6 + 1.6 * d
+        ..color = c2.withValues(alpha: (warm ? .95 : .75) * on * fade * (1 - d * .45));
       canvas.drawLine(Offset(x - len / 2, y), Offset(x + len / 2, y), sp);
     }
   }
