@@ -2375,13 +2375,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   /// Sukun's Today. Rebuilds itself on the sky clock.
   /// Where the prayers sit on the sky path: the two ends, and by day Dhuhr
   /// and Asr at their share of sunrise → Maghrib.
-  static List<double> _arcMarks(SkyState sky, PrayerDay? day) {
-    if (day == null || sky.isNight) return const [0.02, 0.98];
-    final span = day.maghrib.difference(day.sunrise).inSeconds;
-    if (span <= 0) return const [0.02, 0.98];
-    double f(DateTime t) => (t.difference(day.sunrise).inSeconds / span).clamp(0.0, 1.0);
-    return [0.02, f(day.dhuhr), f(day.asr), 0.98];
-  }
 
   Widget _sukunHero(BuildContext c) => ListenableBuilder(
         listenable: SkyClock.instance,
@@ -2478,7 +2471,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             const Spacer(),
             SizedBox(
                 height: MediaQuery.sizeOf(c).height < 840 ? 168 : 225,
-                child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
+                child: SukunSkyArc(sky: sky, now: now)),
             const SizedBox(height: S.x3),
             if (day != null) SukunPrayerStrip(sky: sky.onSea(), day: day, next: next?.$1),
             const SizedBox(height: S.x3),

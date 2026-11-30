@@ -344,7 +344,10 @@ class SukunSkyArc extends StatelessWidget {
   final DateTime now;
   /// Where the prayers sit on the path (0 … 1).
   final List<double> marks;
-  const SukunSkyArc({super.key, required this.sky, required this.now, this.marks = const [0.02, 0.98]});
+  // No prayer dots on the arc by default (owner, 2026-11-30): Fajr and Isha
+  // fall in the dark, so the sun's path could only ever show four of five;
+  // the rail under it carries all five.
+  const SukunSkyArc({super.key, required this.sky, required this.now, this.marks = const []});
 
   @override
   Widget build(BuildContext c) {
