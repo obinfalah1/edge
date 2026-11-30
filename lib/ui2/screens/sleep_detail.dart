@@ -1017,22 +1017,33 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 ? '${hm(-gap)} over $against'
                 : 'Right on $against';
 
-    // The night's depth over time from the stager's hypnogram.
-    final depth = <(double, double)>[];
+    // The night in time order from the stager's hypnogram: one bar per
+    // stretch, in its stage's row.
+    final stages = <(double, double, SleepStage)>[];
+    final ticks = <(double, String)>[];
     if (onset != null && wake != null && wake > onset && n['hypnogram'] is List) {
       final seg = (n['hypnogram'] as List).whereType<Map>().toList();
-      double level(Object? st) => switch (st) {
-            'deep' => 1.0,
-            'light' => .62,
-            'rem' => .38,
-            _ => .06,
-          };
       for (var i = 0; i + 1 < seg.length; i++) {
+        final st = switch (seg[i]['stage']) {
+          'deep' => SleepStage.deep,
+          'light' => SleepStage.light,
+          'rem' => SleepStage.rem,
+          'awake' => SleepStage.awake,
+          _ => null,
+        };
         final a = (seg[i]['t'] as num?)?.toDouble(), b = (seg[i + 1]['t'] as num?)?.toDouble();
-        if (a == null || b == null || b <= a) continue;
-        final v = level(seg[i]['stage']);
-        depth.add((((a - onset) / (wake - onset)).clamp(0.0, 1.0), v));
-        depth.add((((b - onset) / (wake - onset)).clamp(0.0, 1.0), v));
+        if (st == null || a == null || b == null || b <= a) continue;
+        stages.add((((a - onset) / (wake - onset)).clamp(0.0, 1.0), ((b - onset) / (wake - onset)).clamp(0.0, 1.0), st));
+      }
+      // Clock marks every two hours inside the night.
+      final start = DateTime.fromMillisecondsSinceEpoch((onset * 1000).round());
+      var t = DateTime(start.year, start.month, start.day, start.hour + 1);
+      while (t.millisecondsSinceEpoch / 1000 < wake) {
+        final f = (t.millisecondsSinceEpoch / 1000 - onset) / (wake - onset);
+        if (t.hour.isEven && f > .1 && f < .9) {
+          ticks.add((f, '${t.hour % 12 == 0 ? 12 : t.hour % 12}${t.hour < 12 ? ' AM' : ' PM'}'));
+        }
+        t = DateTime(t.year, t.month, t.day, t.hour + 1);
       }
     }
     final fajr = _fajrFrac(n);
@@ -1040,20 +1051,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final to = clockOfTs(n['wake_ts'] as num?);
 
     final noc = n['nocturnal'];
-    final low = noc is Map ? (noc['sleeping_hr_min'] as num?)?.toDouble() : null;
     final avg = noc is Map ? (noc['sleeping_hr_avg'] as num?)?.toDouble() : null;
     final deep = _stageTotals(n)[SleepStage.deep];
-    // The night's heart rate, placed across the same night.
-    final hr = <(double, double)>[];
-    if (onset != null && wake != null && wake > onset && d.timeline['hr'] is List) {
-      for (final e in d.timeline['hr'] as List) {
-        if (e is Map && e['t'] is num && e['v'] is num) {
-          final f = (((e['t'] as num) - onset) / (wake - onset)).toDouble();
-          if (f >= 0 && f <= 1) hr.add((f, (e['v'] as num).toDouble()));
-        }
-      }
-    }
-    final rest = low ?? (hr.isEmpty ? null : hr.map((e) => e.$2).reduce(math.min));
 
     Widget quiet(String label, String value) => Column(children: [
           Text(value, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
@@ -1077,7 +1076,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x3),
           Text('You slept', style: FO.heroTitle.copyWith(color: p.ink2)),
           if (mins != null)
-            FittedBox(
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Row(
@@ -1093,41 +1093,32 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                       child: Text('m', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5)))),
                 ],
               ),
-            ),
+            )),
+            // The night's average heart rate: one small figure, no chart.
+            if (avg != null)
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(LucideIcons.heart, size: 14, color: p.on(C.red)),
+                  const SizedBox(width: 4),
+                  Text('${avg.round()}', style: FO.cardTime.copyWith(color: p.ink)),
+                  Text(' bpm', style: FO.micro.copyWith(color: p.ink2)),
+                ]),
+                Text('AVG HEART RATE', style: FO.micro.copyWith(color: p.ink2)),
+              ]),
+          ]),
           if (debt != null) Text(debt, style: F.body.copyWith(color: p.ink2)),
         ]),
       ),
 
-      if (depth.length > 2) ...[
+      if (stages.isNotEmpty) ...[
         const SizedBox(height: S.x6),
-        LayoutBuilder(builder: (c, box) {
-            final w = box.maxWidth;
-            return SizedBox(
-              width: w,
-              height: 190,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(child: CustomPaint(painter: _TidePainter(depth, p.dark ? tint : p.on(tint), p.ink, fajr?.$1, p.on(C.champagne)))),
-                if (fajr != null)
-                  Positioned(
-                    left: (fajr.$1 * w - 30).clamp(0.0, w - 60),
-                    width: 60,
-                    top: 0,
-                    child: Text('Fajr', textAlign: TextAlign.center,
-                        style: FO.tiny11.copyWith(color: p.on(C.champagne), fontWeight: FontWeight.w800)),
-                  ),
-              ]),
-            );
-          }),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: S.x1),
-          child: Row(children: [
-            Text(from, style: FO.rowValue.copyWith(color: p.ink)),
-            Expanded(
-              child: Text('the lower the wave, the deeper you slept',
-                  textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink3)),
-            ),
-            Text(to, style: FO.rowValue.copyWith(color: p.ink)),
-          ]),
+        _StageLanes(
+          runs: stages,
+          fajr: fajr?.$1,
+          from: from,
+          to: to,
+          ticks: ticks,
+          labels: {for (final st in SleepStage.values) st: st.label(l)},
         ),
       ],
 
@@ -1138,96 +1129,27 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         if (deep != null) Expanded(child: quiet(l?.sleepDetailDeep ?? 'Deep', deep)),
       ]),
 
-      // ── Resting heart rate: its own section and its own line ──
-      if (rest != null) ...[
-        const SizedBox(height: S.x8),
-        Container(height: 1, color: p.ink.withValues(alpha: .12)),
-        const SizedBox(height: S.x6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: S.x1),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(LucideIcons.heart, size: 15, color: p.on(C.red)),
-              const SizedBox(width: S.x2),
-              Flexible(child: Text('Resting heart rate', style: FO.cardHead.copyWith(color: p.ink))),
-            ]),
-            const SizedBox(height: S.x2),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic, children: [
-                    Text('${rest.round()}', style: FO.large.copyWith(color: p.ink)),
-                    Padding(padding: const EdgeInsets.only(left: 4),
-                        child: Text('bpm', style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .55)))),
-                  ]),
-                ),
-              ),
-              if (avg != null) ...[
-                const Spacer(),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('Night average', style: F.cap.copyWith(color: p.ink2)),
-                  Text('${avg.round()} bpm', style: FO.rowValue.copyWith(color: p.ink)),
-                ]),
-              ],
-            ]),
-            if (hr.length > 2) ...[
-              const SizedBox(height: S.x3),
-              SizedBox(
-                height: 130,
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: _HeartLinePainter(hr, rest, p.dark ? O.awake : p.on(C.red), p.ink3),
-                ),
-              ),
-              Row(children: [
-                Text(from, style: F.cap.copyWith(color: p.ink3)),
-                Expanded(
-                  child: Text('the dotted line is your resting rate',
-                      textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink3)),
-                ),
-                Text(to, style: F.cap.copyWith(color: p.ink3)),
-              ]),
-            ],
-          ]),
-        ),
-      ],
     ]);
   }
 
   /// A small handle: swipe it up (or tap it) for the full details.
   Widget _detailsHandle(BuildContext c) {
     final p = P.of(c);
+    // Plain text, no card (owner); a soft halo keeps it readable as the page
+    // scrolls beneath it.
+    final halo = [Shadow(color: (p.dark ? O.ink0 : C.white).withValues(alpha: .9), blurRadius: 10)];
     return SwipeUp(
       onOpen: () => _openDetails(c),
       semanticLabel: 'Full details',
-      child: ClipRRect(
-        borderRadius: R.rPill,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: S.tap),
-            padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x2),
-            // Nearly solid frosted glass: the page scrolls under it, so
-            // whatever passes behind must not read through the label.
-            decoration: BoxDecoration(
-              color: (p.dark ? O.ink0 : C.white).withValues(alpha: p.dark ? .78 : .86),
-              borderRadius: R.rPill,
-              border: Border.all(color: p.ink.withValues(alpha: .10)),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(LucideIcons.chevronUp, size: 18, color: p.ink2),
-              const SizedBox(width: S.x2),
-              Flexible(
-                child: Text('Swipe up for full details',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-              ),
-            ]),
-          ),
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: S.tap),
+        child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(LucideIcons.chevronUp, size: 18, color: p.ink2, shadows: halo),
+          Text('Swipe up for full details',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700, shadows: halo)),
+        ]),
       ),
     );
   }
@@ -3222,128 +3144,121 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// "Tide": the night as one smooth wave. Depth is drawn downwards (awake at
-/// the surface, deep at the bottom), filled with the night's status colour
-/// fading into the sky, with a soft glow along the line and a small gold sun
-/// on it at Fajr.
-class _TidePainter extends CustomPainter {
-  final List<(double, double)> depth;
-  final Color tint, ink, gold;
+/// The night as people know it from a phone's own health app: four labelled
+/// rows (Awake on top, Deep at the bottom), each stretch of the night a soft
+/// rounded bar in its row, joined in time order, a clock along the bottom and
+/// the Fajr pin.
+class _StageLanes extends StatelessWidget {
+  final List<(double, double, SleepStage)> runs;
   final double? fajr;
-  _TidePainter(this.depth, this.tint, this.ink, this.fajr, this.gold);
+  final String from, to;
+  final List<(double, String)> ticks;
+  final Map<SleepStage, String> labels;
+  const _StageLanes({required this.runs, required this.fajr, required this.from, required this.to,
+      required this.ticks, required this.labels});
+
+  static const order = [SleepStage.awake, SleepStage.rem, SleepStage.light, SleepStage.deep];
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const top = 26.0, bottom = 14.0;
-    final h = size.height - top - bottom;
-    // The stager's steps sampled evenly, then softened with a wide moving
-    // average: one calm curve that only ever moves forward in time.
-    const n = 160;
-    double at(double x) {
-      var v = depth.first.$2;
-      for (final (fx, fv) in depth) {
-        if (fx > x) break;
-        v = fv;
-      }
-      return v;
-    }
-    final steps = [for (var i = 0; i <= n; i++) at(i / n)];
-    const k = 6;
-    final pts = <Offset>[
-      for (var i = 0; i <= n; i++)
-        Offset(i / n * size.width, top + h * () {
-          var sum = 0.0, wsum = 0.0;
-          for (var j = -k; j <= k; j++) {
-            final w = (k + 1 - j.abs()).toDouble();
-            sum += steps[(i + j).clamp(0, n)] * w;
-            wsum += w;
-          }
-          return sum / wsum;
-        }()),
-    ];
-    final line = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (var i = 1; i < pts.length; i++) {
-      final a = pts[i - 1], b = pts[i];
-      line.quadraticBezierTo(a.dx, a.dy, (a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
-    }
-    line.lineTo(pts.last.dx, pts.last.dy);
-    // The body of water under the line.
-    final fill = Path.from(line)
-      ..lineTo(pts.last.dx, size.height)
-      ..lineTo(pts.first.dx, size.height)
-      ..close();
-    final r = Offset.zero & size;
-    canvas.drawPath(fill, Paint()..shader = LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [tint.withValues(alpha: .38), tint.withValues(alpha: .04)],
-        ).createShader(r));
-    // The surface: a glow, then the line.
-    canvas.drawPath(line, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = tint.withValues(alpha: .35)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-    canvas.drawPath(line, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..strokeCap = StrokeCap.round..color = tint);
-    // Fajr: a small gold sun on the surface.
-    if (fajr case final f?) {
-      final x = f * size.width;
-      var y = top;
-      for (var i = 0; i < pts.length - 1; i++) {
-        if (pts[i].dx <= x && pts[i + 1].dx >= x) {
-          final t = (x - pts[i].dx) / math.max(1, pts[i + 1].dx - pts[i].dx);
-          y = pts[i].dy + (pts[i + 1].dy - pts[i].dy) * t;
-          break;
-        }
-      }
-      canvas.drawLine(Offset(x, 18), Offset(x, y), Paint()..color = gold.withValues(alpha: .5)..strokeWidth = 1);
-      canvas.drawCircle(Offset(x, y), 8, Paint()..color = gold.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-      canvas.drawCircle(Offset(x, y), 4.5, Paint()..color = gold);
-    }
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final gold = p.on(C.champagne);
+    const lane = 34.0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(
+        height: lane * 4 + 18,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Row names, each in its stage's colour.
+          SizedBox(
+            width: 52,
+            child: Column(children: [
+              const SizedBox(height: 18),
+              for (final st in order)
+                SizedBox(
+                  height: lane,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(labels[st] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: FO.tiny11.copyWith(color: p.on(Hypnogram.pigment[st]!), fontWeight: FontWeight.w700)),
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: LayoutBuilder(builder: (c, box) => Stack(clipBehavior: Clip.none, children: [
+                  Positioned.fill(
+                    child: CustomPaint(painter: _LanesPainter(runs, fajr, p.ink, gold, lane, 18)),
+                  ),
+                  if (fajr case final f?)
+                    Positioned(
+                      left: (f * box.maxWidth - 30).clamp(0.0, box.maxWidth - 60),
+                      width: 60,
+                      top: 0,
+                      child: Text('Fajr', textAlign: TextAlign.center,
+                          style: FO.tiny11.copyWith(color: gold, fontWeight: FontWeight.w800)),
+                    ),
+                ])),
+          ),
+        ]),
+      ),
+      const SizedBox(height: S.x2),
+      Padding(
+        padding: const EdgeInsets.only(left: 52),
+        child: LayoutBuilder(builder: (c, box) => SizedBox(
+              height: 16,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned(left: 0, child: Text(from, style: F.cap.copyWith(color: p.ink2))),
+                for (final (f, t) in ticks)
+                  Positioned(
+                    left: (f * box.maxWidth - 24).clamp(0.0, box.maxWidth - 48),
+                    width: 48,
+                    child: Text(t, textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink3)),
+                  ),
+                Positioned(right: 0, child: Text(to, style: F.cap.copyWith(color: p.ink2))),
+              ]),
+            )),
+      ),
+    ]);
   }
-
-  @override
-  bool shouldRepaint(_TidePainter o) => o.depth != depth || o.tint != tint || o.fajr != fajr;
 }
 
-/// The night's heart rate as one softly glowing line over a faint fill, with
-/// the resting rate dotted across it.
-class _HeartLinePainter extends CustomPainter {
-  final List<(double, double)> pts;
-  final double rest;
-  final Color line, faint;
-  _HeartLinePainter(this.pts, this.rest, this.line, this.faint);
+class _LanesPainter extends CustomPainter {
+  final List<(double, double, SleepStage)> runs;
+  final double? fajr;
+  final Color ink, gold;
+  final double lane, top;
+  _LanesPainter(this.runs, this.fajr, this.ink, this.gold, this.lane, this.top);
+
+  double _y(SleepStage st) => top + lane * _StageLanes.order.indexOf(st) + lane / 2;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lo = math.min(rest, pts.map((e) => e.$2).reduce(math.min)) - 3;
-    final hi = pts.map((e) => e.$2).reduce(math.max) + 3;
-    double yOf(double v) => size.height - 8 - (v - lo) / (hi - lo) * (size.height - 16);
-    final path = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final o = Offset(pts[i].$1 * size.width, yOf(pts[i].$2));
-      if (i == 0) {
-        path.moveTo(o.dx, o.dy);
-      } else {
-        final a = Offset(pts[i - 1].$1 * size.width, yOf(pts[i - 1].$2));
-        path.quadraticBezierTo(a.dx, a.dy, (a.dx + o.dx) / 2, (a.dy + o.dy) / 2);
-      }
+    // Faint guide line through each row.
+    for (final st in _StageLanes.order) {
+      final y = _y(st);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), Paint()..color = ink.withValues(alpha: .07)..strokeWidth = 1);
     }
-    final last = Offset(pts.last.$1 * size.width, yOf(pts.last.$2));
-    path.lineTo(last.dx, last.dy);
-    final fill = Path.from(path)
-      ..lineTo(last.dx, size.height)
-      ..lineTo(pts.first.$1 * size.width, size.height)
-      ..close();
-    canvas.drawPath(fill, Paint()..shader = LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [line.withValues(alpha: .22), line.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size));
-    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = line.withValues(alpha: .3)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..color = line..strokeJoin = StrokeJoin.round);
-    final ry = yOf(rest);
-    for (var x = 0.0; x < size.width; x += 6) {
-      canvas.drawLine(Offset(x, ry), Offset(x + 2.5, ry), Paint()..color = faint..strokeWidth = 1);
+    // Thin joins between one stretch and the next, so the night reads in order.
+    for (var i = 0; i + 1 < runs.length; i++) {
+      final x = runs[i].$2 * size.width;
+      canvas.drawLine(Offset(x, _y(runs[i].$3)), Offset(x, _y(runs[i + 1].$3)),
+          Paint()..color = ink.withValues(alpha: .18)..strokeWidth = 1);
+    }
+    const bar = 18.0;
+    for (final (a, b, st) in runs) {
+      final col = Hypnogram.pigment[st]!;
+      final r = Rect.fromLTRB(a * size.width, _y(st) - bar / 2, math.max(a * size.width + 3, b * size.width), _y(st) + bar / 2);
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(6));
+      canvas.drawRRect(rr.inflate(1.5), Paint()..color = col.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawRRect(rr, Paint()..color = col);
+    }
+    if (fajr case final f?) {
+      final x = f * size.width;
+      canvas.drawLine(Offset(x, 16), Offset(x, size.height), Paint()..color = gold.withValues(alpha: .7)..strokeWidth = 1.2);
+      canvas.drawCircle(Offset(x, 18), 4, Paint()..color = gold);
     }
   }
 
   @override
-  bool shouldRepaint(_HeartLinePainter o) => o.pts != pts || o.rest != rest || o.line != line;
+  bool shouldRepaint(_LanesPainter o) => o.runs != runs || o.fajr != fajr || o.ink != ink;
 }
