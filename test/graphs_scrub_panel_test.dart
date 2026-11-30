@@ -150,6 +150,9 @@ String _captionOf(WidgetTester t, Finder panel) {
 }
 
 void main() {
+  // The chart and the day stepper live in the full layout (the details
+  // sheet); these check them there.
+  SleepDetail.debugDetailsInline = true;
   setUp(() => ClockFormatController.seed(ClockFormat.h24));
   tearDown(ClockFormatController.debugReset);
 
@@ -617,10 +620,11 @@ void main() {
         final panel = find.byKey(_panelKey).first;
         final p = P.of(t.element(panel));
         for (final (at, stage, pigment) in [
-          (0.0, 'Light sleep', C.sky),
-          (.25, 'Deep sleep', C.blue),
-          (.75, 'REM', C.teal),
-          (1.0, 'Awake', C.orange),
+          // The hypnogram's own pigments (Observatory palette).
+          (0.0, 'Light sleep', Hypnogram.pigment[SleepStage.light]!),
+          (.25, 'Deep sleep', Hypnogram.pigment[SleepStage.deep]!),
+          (.75, 'REM', Hypnogram.pigment[SleepStage.rem]!),
+          (1.0, 'Awake', Hypnogram.pigment[SleepStage.awake]!),
         ]) {
           await scrub(t, 'Hypnogram', at == 1 ? .9999 : at);
           final caption = find.descendant(

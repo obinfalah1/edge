@@ -139,6 +139,9 @@ Future<double?> _marker(WidgetTester t, _Rig r) async {
 }
 
 void main() {
+  // The chart and the day stepper live in the full layout (the details
+  // sheet); these check them there.
+  SleepDetail.debugDetailsInline = true;
   for (final r in _rigs) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(

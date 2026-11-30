@@ -38,6 +38,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -3366,5 +3367,33 @@ class SwipeUp extends StatelessWidget {
           if ((e.primaryVelocity ?? 0) < -100) onOpen();
         },
         child: Pressable(onTap: onOpen, semanticLabel: semanticLabel, child: child),
+      );
+}
+
+/// Swipe sideways to step: right for the earlier item, left for the later
+/// one, like turning pages (the Sleep page's days). Screen readers get the
+/// same two steps as actions, so it never depends on the swipe alone.
+class SwipeSides extends StatelessWidget {
+  final VoidCallback? onEarlier, onLater;
+  final String earlierLabel, laterLabel;
+  final Widget child;
+  const SwipeSides({super.key, this.onEarlier, this.onLater,
+      required this.earlierLabel, required this.laterLabel, required this.child});
+
+  @override
+  Widget build(BuildContext c) => Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(label: earlierLabel): ?onEarlier,
+          CustomSemanticsAction(label: laterLabel): ?onLater,
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (e) {
+            final v = e.primaryVelocity ?? 0;
+            if (v > 250) onEarlier?.call();
+            if (v < -250) onLater?.call();
+          },
+          child: child,
+        ),
       );
 }

@@ -91,6 +91,9 @@ Future<void> _pump(WidgetTester t, LocalRepository repo, Widget screen) async {
 }
 
 void main() {
+  // The chart and the day stepper live in the full layout (the details
+  // sheet); these check them there.
+  SleepDetail.debugDetailsInline = true;
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() {

@@ -484,6 +484,11 @@ class SleepDetail extends StatefulWidget {
   @visibleForTesting
   static bool debugDetailsInline = false;
 
+  /// Size of the breathing sun and moon (1 = the owner's pick, the larger
+  /// of the three shown on 2026-11-30); for previews.
+  @visibleForTesting
+  static double debugSkyScale = 1;
+
   final SleepData? data;
 
   /// The night to open. Null means last night — which is what every caller
@@ -524,7 +529,24 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   /// The pushed screen's scaffold, or the tab's own header and footer.
   Widget _frame(BuildContext c, String title, List<Widget> body,
-      {String sub = '', Widget? pinned}) {
+      {String sub = '', Widget? pinned, (String?, List<String>)? swipeDays}) {
+    // A sideways swipe anywhere on the page steps to the night before or
+    // after (owner: no date card).
+    if (swipeDays != null && !SleepDetail.debugDetailsInline) {
+      final (shown, days) = swipeDays;
+      final i = days.indexOf(shown ?? '');
+      // days is newest first: the older night is further down the list.
+      final older = i < 0 ? (days.isEmpty ? null : days.first) : (i + 1 < days.length ? days[i + 1] : null);
+      final newer = i > 0 ? days[i - 1] : null;
+      final l = AppLocalizations.of(c);
+      return SwipeSides(
+        onEarlier: older == null ? null : () => _goDay(older),
+        onLater: newer == null ? null : () => _goDay(newer),
+        earlierLabel: l?.metricDetailPreviousDay ?? 'Previous day',
+        laterLabel: l?.metricDetailNextDay ?? 'Next day',
+        child: _frame(c, title, body, sub: sub, pinned: pinned),
+      );
+    }
     // [pinned] floats above the bottom bar (or the screen's foot) while the
     // page scrolls under it; the page keeps room for it at its end.
     if (pinned != null) {
@@ -763,8 +785,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // named from `latestDay`, not from the night stepped away from.
       final nav = _d ?? _lastGood ?? d;
       final shown = _day ?? nav.latestDay ?? nav.day;
-      return _frame(c, title, [
-        ...dayNavRow(shown, nav.days, _goDay),
+      return _frame(c, title, swipeDays: (shown, nav.days), [
+        ..._dateLine(c, shown, nav.days),
         const SizedBox(height: S.x2),
         StatusCard(
           shown == null
@@ -793,8 +815,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       final rejectedDay = d.day;
       final rejected =
           (d.night['sleep_source'] as String?) == 'rejected' && rejectedDay != null;
-      return _frame(c, title, [
-        ...dayNavRow(_day ?? d.day, d.days, _goDay),
+      return _frame(c, title, swipeDays: (_day ?? d.day, d.days), [
+        ..._dateLine(c, _day ?? d.day, d.days),
         const SizedBox(height: S.x2),
         // A day CAN be in `availableDays` and still hold no night — the band
         // was worn through the day and off overnight. Stepping onto one of
@@ -885,12 +907,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // detail the page had lives in a sheet that slides up from the handle.
     return _frame(c, title,
         sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '',
-        pinned: SleepDetail.debugDetailsInline ? null : _detailsHandle(c), [
-      ...dayNavRow(_day ?? d.day, d.days, _goDay),
-      if (SleepDetail.debugDetailsInline)
-        ..._details(c)
-      else
-        _simple(c, p, d, n),
+        pinned: SleepDetail.debugDetailsInline ? null : _detailsHandle(c),
+        swipeDays: (_day ?? d.day, d.days), [
+      ..._dateLine(c, _day ?? d.day, d.days),
+      if (SleepDetail.debugDetailsInline) ..._details(c) else _simple(c, p, d, n),
     ]);
   }
 
@@ -1176,6 +1196,20 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (sky.phase == SkyPhase.sunset || sky.phase == SkyPhase.dusk) return 'Wind down soon · bed by $at';
     if (debt < 15) return 'You caught up last night';
     return 'Tonight, aim for bed by $at to catch up ${hm(debt)}';
+  }
+
+  /// The night's date as plain text (no card); a sideways swipe on the page
+  /// steps days. The inline test layout keeps the old stepper.
+  List<Widget> _dateLine(BuildContext c, String? shown, List<String> days) {
+    if (SleepDetail.debugDetailsInline) return dayNavRow(shown, days, _goDay);
+    if (days.length < 2) return const [];
+    final p = P.of(c);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(left: S.x1, top: S.x1, bottom: S.x1),
+        child: Text(dayNavLabel(shown, AppLocalizations.of(c)), style: FO.cardHead.copyWith(color: p.ink2)),
+      ),
+    ];
   }
 
   /// A small handle: swipe it up (or tap it) for the full details.
@@ -3383,7 +3417,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
         return ExcludeSemantics(
           child: SizedBox(
             width: double.infinity,
-            height: 138,
+            height: 162 + (SleepDetail.debugSkyScale - 1) * 110,
             child: Stack(alignment: Alignment.center, children: [
               Positioned.fill(
                 child: RepaintBoundary(
@@ -3402,7 +3436,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                       scale: 1 + .025 * b,
                       child: Image.asset(
                           'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                          width: 84, height: 84, filterQuality: FilterQuality.high),
+                          width: 110 * SleepDetail.debugSkyScale, height: 110 * SleepDetail.debugSkyScale, filterQuality: FilterQuality.high),
                     );
                   },
                 ),
@@ -3430,7 +3464,8 @@ class _BreathPainter extends CustomPainter {
             .createShader(Rect.fromCircle(center: at, radius: r)));
     if (sky.isNight) {
       // A wide soft halo that breathes, and a few stars twinkling slowly.
-      glow(c, 92 + 12 * b, O.pearl, .16 + .12 * b);
+      final k = SleepDetail.debugSkyScale;
+      glow(c, (120 + 16 * b) * k, O.pearl, .16 + .12 * b);
       final rnd = math.Random(9);
       for (var i = 0; i < 9; i++) {
         final at = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
@@ -3457,9 +3492,10 @@ class _BreathPainter extends CustomPainter {
     final halo = Color.lerp(O.sunHalo, O.sunsetRed, warm)!;
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, 0, size.width, horizon));
-    glow(sun, 86 + 14 * b, halo, .30 + .18 * b);
-    glow(sun, 46 + 6 * b, core, .55 + .2 * b);
-    canvas.drawCircle(sun, 26, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 26)));
+    final k = SleepDetail.debugSkyScale;
+    glow(sun, (112 + 18 * b) * k, halo, .30 + .18 * b);
+    glow(sun, (60 + 8 * b) * k, core, .55 + .2 * b);
+    canvas.drawCircle(sun, 34 * k, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 34 * k)));
     canvas.restore();
     // The horizon line, brighter right under the sun.
     canvas.drawLine(Offset(size.width * .12, horizon), Offset(size.width * .88, horizon),
