@@ -818,7 +818,6 @@ class SukunHeader extends StatelessWidget {
   Widget build(BuildContext c) {
     // The date sits on the top of the sky, which at dawn and dusk is much
     // darker than the band the sky's own ink is picked for.
-    final pale = skyTopIsDark(sky);
     final ink = skyTopInk(sky);
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
