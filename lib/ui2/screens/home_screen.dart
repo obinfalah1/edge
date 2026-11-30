@@ -2050,8 +2050,11 @@ class HomeScreen extends StatefulWidget {
   /// the main tab (activities, the glance, the plan, insights …).
   final bool details;
 
+  /// Set when Your day is shown in the rising sheet: its scroll controller.
+  final ScrollController? sheet;
+
   const HomeScreen(
-      {super.key, this.data, this.hour, this.workoutLive, this.now, this.details = false});
+      {super.key, this.data, this.hour, this.workoutLive, this.now, this.details = false, this.sheet});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -2520,17 +2523,41 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               child: SukunMoreHint(
                 sky: sky,
                 label: 'Your day',
-                onTap: () => goUp(c, const HomeScreen(details: true)),
+                onTap: () => _openYourDay(c),
               ),
             )),
           ]);
         },
       );
 
+  /// Your day rises in the same glass sheet as Sleep's full details
+  /// (owner, 2026-11-30: the swipe up should work the same on both).
+  bool _yourDayOpen = false;
+  void _openYourDay(BuildContext c) {
+    if (_yourDayOpen) return;
+    _yourDayOpen = true;
+    showSkySheet(c, builder: (sc, ctl) => HomeScreen(details: true, sheet: ctl, now: widget.now, data: widget.data))
+        .whenComplete(() => _yourDayOpen = false);
+  }
+
   @override
   Widget build(BuildContext c) {
     if (!widget.details) return _sukunToday(c);
     final p = P.of(c);
+    if (widget.sheet case final ctl?) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            skySheetHandle(c),
+            Text('Your day', style: FO.section.copyWith(color: p.ink)),
+            Text(prettyDay(_day ?? todayLabel(widget.now), AppLocalizations.of(c)),
+                style: F.cap.copyWith(color: p.ink3)),
+          ]),
+        ),
+        Expanded(child: PrimaryScrollController(controller: ctl, child: _detailsBody(c))),
+      ]);
+    }
     return ObsScaffold(accent: C.green, accent2: C.blue,
       backgroundColor: p.bg,
       body: SafeArea(
@@ -2561,7 +2588,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               _yourDayOpening = false;
             } else if (over > 64 && n.dragDetails != null && !_yourDayOpening) {
               _yourDayOpening = true;
-              goUp(c, const HomeScreen(details: true));
+              _openYourDay(c);
             }
             return false;
           },

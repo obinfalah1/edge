@@ -17,7 +17,6 @@ import '../skeleton/guide_plot.dart' show GuideDecoration, GuidePlot;
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -532,7 +531,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   /// The pushed screen's scaffold, or the tab's own header and footer.
   Widget _frame(BuildContext c, String title, List<Widget> body,
-      {String sub = '', Widget? pinned, (String?, List<String>)? swipeDays}) {
+      {String sub = '', Widget? pinned, (String?, List<String>)? swipeDays, bool footers = true}) {
     // A sideways swipe anywhere on the page steps to the night before or
     // after (owner: no date card).
     if (swipeDays != null && !SleepDetail.debugDetailsInline) {
@@ -571,7 +570,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // [pinned] floats above the bottom bar (or the screen's foot) while the
     // page scrolls under it; the page keeps room for it at its end.
     if (pinned != null) {
-      final page = _frame(c, title, [...body, const SizedBox(height: S.x16)], sub: sub);
+      // The tab's own cards (sleep plan, alarm, body clock) live in the
+      // details sheet, not under the simple page (owner, 2026-11-30).
+      final page = _frame(c, title, [...body, const SizedBox(height: S.x16)], sub: sub, footers: false);
       return Stack(children: [
         page,
         Positioned(
@@ -599,9 +600,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ...body,
           // Not under a read error: `_d` may still be the latest night while
           // the asked-for one failed.
-          if (!_failed && (_d?.isLatestNight ?? _day == null))
+          if (footers && !_failed && (_d?.isLatestNight ?? _day == null))
             ...widget.todayFooter,
-          ...widget.footer,
+          if (footers) ...widget.footer,
         ],
       ),
     );
@@ -1041,6 +1042,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // ── 9 · WHEN YOU FALL ASLEEP ──
       if (_bedtimeRhythm(c, p, d) case final rhythm?) Section('Bedtime rhythm', rhythm),
 
+      // The tab's cards, moved here from under the simple page.
+      if (!SleepDetail.debugDetailsInline) ...[
+        if (!_failed && d.isLatestNight) ...widget.todayFooter,
+        ...widget.footer,
+      ],
+
       const SizedBox(height: S.x5),
       investigateRow(
           c, () => go(c, Investigate('sleep', day: _day ?? d.day))),
@@ -1404,48 +1411,23 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // A swipe and the tap that ends it must not stack two sheets.
     if (_sheetOpen) return;
     _sheetOpen = true;
-    showModalBottomSheet<void>(
-      context: c,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (sc) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .92,
-        minChildSize: .4,
-        maxChildSize: .95,
-        builder: (sc, ctl) {
-          final p = P.of(sc);
-          return ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: DecoratedBox(
-                decoration: O.glass(p.dark, strong: true, radius: const BorderRadius.vertical(top: Radius.circular(28))),
-                child: ListenableBuilder(
-                  listenable: _sheetRev,
-                  builder: (sc, _) => ListView(
-                    controller: ctl,
-                    padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x10),
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40, height: 5,
-                          margin: const EdgeInsets.only(bottom: S.x3),
-                          decoration: BoxDecoration(color: p.ink3.withValues(alpha: .4), borderRadius: R.rPill),
-                        ),
-                      ),
-                      Text('Full details', style: FO.section.copyWith(color: p.ink)),
-                      const SizedBox(height: S.x2),
-                      ..._details(sc),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    showSkySheet(c,
+      builder: (sc, ctl) {
+        final p = P.of(sc);
+        return ListenableBuilder(
+          listenable: _sheetRev,
+          builder: (sc, _) => ListView(
+            controller: ctl,
+            padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x10),
+            children: [
+              skySheetHandle(sc),
+              Text('Full details', style: FO.section.copyWith(color: p.ink)),
+              const SizedBox(height: S.x2),
+              ..._details(sc),
+            ],
+          ),
+        );
+      },
     ).whenComplete(() => _sheetOpen = false);
   }
 

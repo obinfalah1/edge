@@ -158,13 +158,15 @@ class P {
   Color get shadow => dark ? const Color(0xFF000000) : C.n900;
 
   Color get ink => dark ? const Color(0xFFF3EDE2) : const Color(0xFF1B2233);
-  Color get ink2 => dark ? const Color(0xFF9E9B98) : const Color(0xFF414A5C); // FigCraft: pearl @ 62 %
+  // Dark (dusk and night): golden, not grey — grey sank into the sunset sky
+  // (owner, 2026-11-30, at 5:38 PM).
+  Color get ink2 => dark ? const Color(0xFFDCC394) : const Color(0xFF414A5C);
 
   /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
   /// (light theme) / lightest (dark theme) surface it can sit on — so it is
   /// legible on every surface, not just the one it was eyeballed against.
   /// The values it replaces measured 4.34:1 and 3.21:1 respectively.
-  Color get ink3 => dark ? const Color(0xFF8A8885) : const Color(0xFF59606E); // FigCraft: pearl @ 52 %
+  Color get ink3 => dark ? const Color(0xFFC9AD7C) : const Color(0xFF59606E); // dark: golden (owner)
 
   /// The ink that goes on top of a [fill]. White by construction — [fill]
   /// darkens the accent until white clears AA on it.

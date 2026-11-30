@@ -5,6 +5,7 @@
 
 import 'skeleton/guide_plot.dart' show GuideDecoration, GuideRing;
 import 'dart:math' as math;
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -296,3 +297,49 @@ class ObsSwitch extends StatelessWidget {
     );
   }
 }
+
+
+/// The glass sheet that rises from the bottom over the sky, for a page
+/// opened by a swipe up (Sleep's full details, Today's Your day). One look
+/// and one motion for both (owner, 2026-11-30). [builder] gets the sheet's
+/// scroll controller: give it to the list inside so a drag down at its top
+/// lowers the sheet.
+Future<void> showSkySheet(BuildContext c,
+    {required Widget Function(BuildContext, ScrollController) builder}) {
+  return showModalBottomSheet<void>(
+    context: c,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (sc) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .92,
+      minChildSize: .4,
+      maxChildSize: .95,
+      builder: (sc, ctl) {
+        final p = P.of(sc);
+        const top = BorderRadius.vertical(top: Radius.circular(28));
+        return ClipRRect(
+          borderRadius: top,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: DecoratedBox(
+              decoration: O.glass(p.dark, strong: true, radius: top),
+              child: builder(sc, ctl),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// The grab bar at the top of a [showSkySheet].
+Widget skySheetHandle(BuildContext c) => Center(
+      child: Container(
+        width: 40,
+        height: 5,
+        margin: const EdgeInsets.only(bottom: S.x3),
+        decoration: BoxDecoration(color: P.of(c).ink3.withValues(alpha: .4), borderRadius: R.rPill),
+      ),
+    );
