@@ -2530,15 +2530,33 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   /// and nothing else lives on it. One screen tall, scrolling only when the
   /// text is very large.
   Widget _sukunToday(BuildContext c) => LayoutBuilder(
-        builder: (c, box) => _refreshable(SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: S.x4),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: IntrinsicHeight(child: _sukunHero(c)),
+        builder: (c, box) => _refreshable(NotificationListener<ScrollUpdateNotification>(
+          // Swipe up past the foot of the screen opens Your day (owner): the
+          // same page "Your day" opens on a tap, no new words. Pull-down to
+          // refresh is untouched.
+          onNotification: (n) {
+            final over = n.metrics.pixels - n.metrics.maxScrollExtent;
+            if (over <= 4) {
+              _yourDayOpening = false;
+            } else if (over > 64 && n.dragDetails != null && !_yourDayOpening) {
+              _yourDayOpening = true;
+              go(c, const HomeScreen(details: true));
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(child: _sukunHero(c)),
+            ),
           ),
         )),
       );
+
+  /// A swipe-up already sent to Your day; reset once the page settles.
+  bool _yourDayOpening = false;
 
   Widget _detailsBody(BuildContext c) {
     final p = P.of(c);

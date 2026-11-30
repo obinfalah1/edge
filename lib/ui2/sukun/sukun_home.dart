@@ -110,7 +110,9 @@ class _SkyPainter extends CustomPainter {
     }
     // The bottom of the page (behind the tab bar) is the same sea the arc lays
     // from its horizon down.
-    if (sea) {
+    // Behind Today the arc draws the sea itself and it moves with the page;
+    // a fixed strip here showed as a blue band when the page was pulled.
+    if (sea && a == null) {
       final (_, deep) = seaColors(sky);
       final w = Rect.fromLTRB(0, a == null ? size.height * 0.7 : a.horizonY + 40, size.width, size.height);
       canvas.drawRect(w, Paint()..color = deep);
