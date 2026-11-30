@@ -107,12 +107,15 @@ void main() {
     expect(Prefs.shellTabV2, isNot(Prefs.shellTab));
   });
 
-  testWidgets('the avatar shows an initial when a name is known', (t) async {
+  // The owner asked for the app's own icon in place of the initial
+  // (2026-11-30); it is the icon the home screen shows.
+  testWidgets('the avatar shows the app icon', (t) async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
     app.user = {'name': 'sam'};
     await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: app, child: _app(const Center(child: ProfileAvatar()))));
-    expect(find.text('S'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('S'), findsNothing);
   });
 }
