@@ -3349,3 +3349,22 @@ class NavBar extends StatelessWidget {
     );
   }
 }
+
+/// A handle you swipe up (or tap) to open something from below, like the
+/// Sleep page's full details. A tap does the same, so it never depends on the
+/// swipe alone, and it carries [Pressable]'s 44 pt target and semantics.
+class SwipeUp extends StatelessWidget {
+  final VoidCallback onOpen;
+  final String semanticLabel;
+  final Widget child;
+  const SwipeUp({super.key, required this.onOpen, required this.semanticLabel, required this.child});
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragEnd: (e) {
+          if ((e.primaryVelocity ?? 0) < -100) onOpen();
+        },
+        child: Pressable(onTap: onOpen, semanticLabel: semanticLabel, child: child),
+      );
+}

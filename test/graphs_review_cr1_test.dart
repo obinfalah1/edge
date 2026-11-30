@@ -55,6 +55,8 @@ List<String> _spoken(WidgetTester t) {
 }
 
 void main() {
+  // These check the detail content: keep it on the page, not in the sheet.
+  SleepDetail.debugDetailsInline = true;
   setUp(() => ClockFormatController.seed(ClockFormat.h24));
   tearDown(ClockFormatController.debugReset);
 

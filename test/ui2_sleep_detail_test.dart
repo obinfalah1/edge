@@ -68,6 +68,8 @@ Finder _rangeText(String plain) => find.byWidgetPredicate((w) =>
     (w.data ?? '').replaceAll('\u2060', '').replaceAll('\u00A0', ' ') == plain);
 
 void main() {
+  // These check the detail content: keep it on the page, not in the sheet.
+  SleepDetail.debugDetailsInline = true;
   testWidgets('a measure inside the middle half of your nights is typical',
       (t) async {
     await _pump(

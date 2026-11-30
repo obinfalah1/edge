@@ -14,6 +14,7 @@ import '../../l10n/display_text.dart';
 // somebody it was never fitted to.
 
 import 'dart:math' as math;
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -475,6 +476,11 @@ String sleepScrubTempDelta(num v) {
 }
 
 class SleepDetail extends StatefulWidget {
+  /// Tests that check the detail content set this: the details then sit on
+  /// the page itself (the old layout) instead of in the swipe-up sheet.
+  @visibleForTesting
+  static bool debugDetailsInline = false;
+
   final SleepData? data;
 
   /// The night to open. Null means last night — which is what every caller
@@ -858,16 +864,46 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     final n = d.night;
-    final unusual = _unusual(c, p, d, n);
-
-    // The stepper names the night, so the nav bar does not say it twice. With
-    // one night on disk there is no stepper, and then the subtitle is the only
-    // thing that dates the screen, so it names the day the way the stepper
-    // would rather than printing the raw yyyy-MM-dd key.
+    // Owner, 2026-11-30: the page shows only what matters at a glance; every
+    // detail the page had lives in a sheet that slides up from the handle.
     return _frame(c, title,
         sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
       ...dayNavRow(_day ?? d.day, d.days, _goDay),
+      if (SleepDetail.debugDetailsInline)
+        ..._details(c)
+      else ...[
+        _simple(c, p, d, n),
+        const SizedBox(height: S.x4),
+        _detailsHandle(c),
+      ],
+    ]);
+  }
 
+  /// Rebuilds the open details sheet when the page's state changes (a day
+  /// step, a scrub of the chart, a correction saving).
+  final _sheetRev = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _sheetRev.value++;
+  }
+
+  @override
+  void dispose() {
+    _sheetRev.dispose();
+    super.dispose();
+  }
+
+  /// Everything the page used to show, in its old order.
+  List<Widget> _details(BuildContext c) {
+    final d = _d ?? const SleepData();
+    final l = AppLocalizations.of(c);
+    final p = P.of(c);
+    if (!d.hasNight) return const [];
+    final n = d.night;
+    final unusual = _unusual(c, p, d, n);
+    return [
       // ── 1 · THE ANSWER ──
       _answer(c, p, d, n),
 
@@ -913,9 +949,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         Section(l?.sleepDetailVersusUsualSection ?? 'Against your usual', versus),
 
       // ── 5 · WHAT STOOD OUT ──
-      // Named after the night the nav bar is already showing. "Unusual last
-      // night — Nothing stood out." is a present-tense all-clear, and it was
-      // printed over a night that could be days old.
       if (unusual != null)
         Section(
             (daysBehind(_noonOf(d.day)) ?? 0) <= 0
@@ -929,21 +962,243 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           _overnight(c, p, d)),
 
       // ── 7 · ONE TAKEAWAY ──
-      // Tonight's need, debt and bedtime come from today's cross-day rollup
-      // whichever night is selected, so on a past night they are not that
-      // night's numbers. The tab carries the full plan in its footer, and
-      // printing it here too said the same thing twice on one scroll.
       if (d.isLatestNight && !widget.embedded)
         Section(l?.sleepDetailTonightSection ?? 'Tonight', _tonight(c, p, d)),
 
       const SizedBox(height: S.x5),
-      // The night this screen is steered to, not the newest one. Dropping it
-      // meant stepping back to Tuesday and then tapping Nerd stats landed
-      // on last night — the same numbers every time, whichever day you
-      // came from.
       investigateRow(
           c, () => go(c, Investigate('sleep', day: _day ?? d.day))),
-    ]);
+    ];
+  }
+
+  /// The simple page: how long, when, against the need, and what the night
+  /// was made of. Nothing here is new: every figure is one the details print.
+  Widget _simple(BuildContext c, P p, SleepData d, Map<String, dynamic> n) {
+    final tst = (n['duration_min'] as num?)?.toDouble();
+    final from = clockOfTs(n['onset_ts'] as num?);
+    final to = clockOfTs(n['wake_ts'] as num?);
+    final need = d.need.value;
+    final target = need ?? 480.0;
+    final mins = tst?.round();
+    Widget unit(String u) => Padding(
+        padding: const EdgeInsets.only(left: 3, right: S.x2),
+        child: Text(u, style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .5))));
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: mins == null
+          ? Text(hm(tst), style: FO.big.copyWith(color: p.ink))
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
+                unit('h'),
+                Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
+                unit('m'),
+              ],
+            ),
+    );
+    final share = tst == null ? null : (tst / target).clamp(0.0, 1.0);
+    final ring = share == null
+        ? null
+        : SizedBox(
+            width: 112,
+            child: Column(children: [
+              GlowRing(
+                value: share,
+                color: C.blue,
+                size: 72,
+                thick: .12,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(S.x2),
+                    child: Text('${(share * 100).round()}%', style: FO.ring16.copyWith(color: p.ink)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: S.x1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text((need == null ? 'OF 8 HOURS' : 'OF YOUR NEED'),
+                    style: FO.micro.copyWith(color: p.on(C.blue))),
+              ),
+            ]),
+          );
+    // One plain sentence about the night against the need.
+    String? verdict;
+    if (tst != null) {
+      final gap = target - tst;
+      final against = need == null ? '8 hours' : 'your ${hm(need)} need';
+      verdict = gap > 15
+          ? '${hm(gap)} short of $against'
+          : gap < -15
+              ? '${hm(-gap)} more than $against'
+              : 'About $against';
+    }
+    // The night's make-up as one bar, in the stager's own minutes; the
+    // labels are the same figures (ranges where estimated) the details show.
+    final totals = _stageTotals(n);
+    double? m(String k) => (n[k] as num?)?.toDouble();
+    final parts = <(SleepStage, double)>[
+      if (m('deep_min') case final v? when v > 0) (SleepStage.deep, v),
+      if (m('rem_min') case final v? when v > 0) (SleepStage.rem, v),
+      if (m('light_min') case final v? when v > 0) (SleepStage.light, v),
+      if (m('awake_min') case final v? when v > 0) (SleepStage.awake, v),
+    ];
+    // No stage minutes stored: the same shares from the chart's own timeline.
+    if (parts.isEmpty && n['hypnogram'] is List) {
+      final seg = (n['hypnogram'] as List).whereType<Map>().toList();
+      final acc = <SleepStage, double>{};
+      for (var i = 0; i + 1 < seg.length; i++) {
+        final st = switch (seg[i]['stage']) {
+          'deep' => SleepStage.deep,
+          'rem' => SleepStage.rem,
+          'light' => SleepStage.light,
+          'awake' => SleepStage.awake,
+          _ => null,
+        };
+        final a = seg[i]['t'] as num?, b = seg[i + 1]['t'] as num?;
+        if (st != null && a != null && b != null && b > a) acc[st] = (acc[st] ?? 0) + (b - a) / 60;
+      }
+      for (final st in const [SleepStage.deep, SleepStage.rem, SleepStage.light, SleepStage.awake]) {
+        if ((acc[st] ?? 0) > 0) parts.add((st, acc[st]!));
+      }
+    }
+    // A plain bar, not lanes of text: the stages' own pigments read in
+    // both themes (the lane shades are tuned for text-like contrast).
+    const cols = Hypnogram.pigment;
+    final l = AppLocalizations.of(c);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: S.x1),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: S.x2),
+        Eyebrow(l?.sleepDetailTotalSleep ?? 'Total sleep', C.blue),
+        if (bigText(c)) ...[
+          number,
+          if (ring != null) ...[const SizedBox(height: S.x2), ring],
+        ] else
+          Row(children: [Expanded(child: number), ?ring]),
+        if (from.isNotEmpty && to.isNotEmpty) ...[
+          const SizedBox(height: S.x2),
+          Row(children: [
+            Icon(LucideIcons.moon, size: 16, color: p.ink3),
+            const SizedBox(width: S.x2),
+            Flexible(child: Text('$from  →  $to', style: FO.chartTitle.copyWith(color: p.ink))),
+          ]),
+        ],
+        if (verdict != null) ...[
+          const SizedBox(height: S.x1),
+          Text(verdict, style: F.body.copyWith(color: p.ink2)),
+        ],
+        if (parts.isNotEmpty) ...[
+          const SizedBox(height: S.x5),
+          Surface(
+            tint: C.blue,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your night', style: FO.cardHead.copyWith(color: p.ink)),
+              const SizedBox(height: S.x3),
+              ClipRRect(
+                borderRadius: R.rPill,
+                child: SizedBox(
+                  height: 14,
+                  child: Row(children: [
+                    for (final (st, v) in parts)
+                      Expanded(
+                        flex: math.max(1, v.round()),
+                        child: Container(color: cols[st]),
+                      ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: S.x3),
+              Wrap(spacing: S.x4, runSpacing: S.x2, children: [
+                for (final (st, _) in parts)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: cols[st], shape: BoxShape.circle)),
+                    const SizedBox(width: S.x1),
+                    Text(st.label(l), style: FO.rowSub.copyWith(color: p.ink2)),
+                    if (totals[st] case final t?) ...[
+                      const SizedBox(width: S.x1),
+                      Text(t, style: FO.rowValue.copyWith(color: p.ink)),
+                    ],
+                  ]),
+              ]),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// A small handle: swipe it up (or tap it) for the full details.
+  Widget _detailsHandle(BuildContext c) {
+    final p = P.of(c);
+    return SwipeUp(
+      onOpen: () => _openDetails(c),
+      semanticLabel: 'Full details',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: S.tap),
+        child: Column(children: [
+          Icon(LucideIcons.chevronUp, size: 18, color: p.ink3),
+          Text('Swipe up for full details', style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+  }
+
+  bool _sheetOpen = false;
+
+  void _openDetails(BuildContext c) {
+    // A swipe and the tap that ends it must not stack two sheets.
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    showModalBottomSheet<void>(
+      context: c,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sc) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .92,
+        minChildSize: .4,
+        maxChildSize: .95,
+        builder: (sc, ctl) {
+          final p = P.of(sc);
+          return ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: DecoratedBox(
+                decoration: O.glass(p.dark, strong: true, radius: const BorderRadius.vertical(top: Radius.circular(28))),
+                child: ListenableBuilder(
+                  listenable: _sheetRev,
+                  builder: (sc, _) => ListView(
+                    controller: ctl,
+                    padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x10),
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40, height: 5,
+                          margin: const EdgeInsets.only(bottom: S.x3),
+                          decoration: BoxDecoration(color: p.ink3.withValues(alpha: .4), borderRadius: R.rPill),
+                        ),
+                      ),
+                      Text('Full details', style: FO.section.copyWith(color: p.ink)),
+                      const SizedBox(height: S.x2),
+                      ..._details(sc),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(() => _sheetOpen = false);
   }
 
   /// Total sleep, when it ran, and the two ratios that qualify it. Everything

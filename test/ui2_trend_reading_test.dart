@@ -29,6 +29,8 @@ Future<void> _host(WidgetTester t, Widget w,
 }
 
 void main() {
+  // These check the detail content: keep it on the page, not in the sheet.
+  SleepDetail.debugDetailsInline = true;
   group('TrendCard with a usual range', () {
     Widget card() => TrendCard(
           'Resting heart rate',
