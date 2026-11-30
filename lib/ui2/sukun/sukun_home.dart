@@ -245,6 +245,30 @@ class _ArcGeometry {
   }
 }
 
+/// Ink for what sits on the top of Today's sky (the date, the countdown).
+/// The sky's own ink is picked for its middle band; at dawn and dusk the top
+/// is the deep sunrise/sunset blue, so the choice is made against what is
+/// really painted there (see _SkyPainter's anchored ramp).
+bool skyTopIsDark(SkyState sky) {
+  if (sky.isNight) return true;
+  final g = sky.horizonGlow;
+  final zen = Color.lerp(sky.colors.zenith, O.duskZenith, g)!;
+  final mid = Color.lerp(sky.colors.middle, O.duskViolet, g)!;
+  final top = Color.lerp(zen, mid, .35)!;
+  final lum = top.computeLuminance();
+  double ratio(Color a) {
+    final l = a.computeLuminance();
+    return (math.max(l, lum) + .05) / (math.min(l, lum) + .05);
+  }
+  return ratio(SkyModel.lightInk) > ratio(SkyModel.darkInk);
+}
+
+Color skyTopInk(SkyState sky) => skyTopIsDark(sky) ? SkyModel.lightInk : SkyModel.darkInk;
+
+/// The gold accent for the same place: champagne on a dark top, bronze on a
+/// bright one.
+Color skyTopAccent(SkyState sky) => skyTopIsDark(sky) ? SkyModel.champagne : sky.accent;
+
 /// The countdown to the next prayer, Sukun's hero.
 class SukunCountdown extends StatelessWidget {
   final SkyState sky;
@@ -260,7 +284,7 @@ class SukunCountdown extends StatelessWidget {
   Widget build(BuildContext c) {
     final left = at.difference(now);
     final h = left.inHours, m = left.inMinutes % 60;
-    final ink = sky.ink;
+    final ink = skyTopInk(sky);
     Widget unit(String s) => Padding(
         padding: const EdgeInsets.only(left: 4, right: S.x2),
         child: Text(s, style: (h > 0 ? FO.unitSm : FO.unitLg).copyWith(color: ink.withValues(alpha: h > 0 ? 0.5 : 0.55))));
@@ -272,7 +296,7 @@ class SukunCountdown extends StatelessWidget {
       child: ExcludeSemantics(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${prayer.toUpperCase()} IN',
-              style: F.eyebrow.copyWith(color: sky.accent, fontWeight: FontWeight.w700)),
+              style: F.eyebrow.copyWith(color: skyTopAccent(sky), fontWeight: FontWeight.w700)),
           // FigCraft sets the numerals 6 pt left of the text column, so the
           // glyphs (not their box) line up with FAJR IN.
           Container(
@@ -794,21 +818,15 @@ class SukunHeader extends StatelessWidget {
   Widget build(BuildContext c) {
     // The date sits on the top of the sky, which at dawn and dusk is much
     // darker than the band the sky's own ink is picked for.
-    final top = Color.lerp(sky.colors.zenith, sky.colors.middle, .25)!;
-    final lum = top.computeLuminance();
-    double ratio(Color a) {
-      final l = a.computeLuminance();
-      return (math.max(l, lum) + .05) / (math.min(l, lum) + .05);
-    }
-    final pale = ratio(SkyModel.lightInk) > ratio(SkyModel.darkInk);
-    final ink = pale ? SkyModel.lightInk : SkyModel.darkInk;
+    final pale = skyTopIsDark(sky);
+    final ink = skyTopInk(sky);
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
               style: FO.date.copyWith(color: ink.withValues(alpha: 0.9))),
           if (hijri != null)
-            Text(hijri!, style: F.title.copyWith(color: pale == !sky.light ? sky.accent : (pale ? SkyModel.champagne : C.champagneDeep))),
+            Text(hijri!, style: F.title.copyWith(color: skyTopAccent(sky))),
           if (battery != null) ...[const SizedBox(height: S.x1), battery!],
         ]),
       ),
