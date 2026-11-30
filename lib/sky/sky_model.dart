@@ -124,6 +124,24 @@ class SkyState {
   });
 
   bool get light => daylight > 0.5;
+
+  /// The same sky as seen by what sits on the sea (Today's rail and cards):
+  /// at sunrise and sunset the water is dark even while the sky is bright,
+  /// so those get pale ink and dark glass.
+  SkyState onSea() {
+    if (isNight || horizonGlow <= .25) return this;
+    return SkyState(
+      colors: colors,
+      phase: phase,
+      daylight: .4,
+      arcProgress: arcProgress,
+      isNight: isNight,
+      ink: SkyModel.lightInk,
+      accent: SkyModel.champagne,
+      horizonGlow: horizonGlow,
+      glowAt: glowAt,
+    );
+  }
 }
 
 class SkyModel {

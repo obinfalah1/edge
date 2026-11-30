@@ -2515,10 +2515,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 height: MediaQuery.sizeOf(c).height < 840 ? 168 : 225,
                 child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
             const SizedBox(height: S.x3),
-            if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
+            if (day != null) SukunPrayerStrip(sky: sky.onSea(), day: day, next: next?.$1),
             const SizedBox(height: S.x3),
             SukunFajrCard(
-              sky: sky,
+              sky: sky.onSea(),
               enabled: app.fajrAlarm.enabled,
               at: fajrAt,
               onBand: onBand,

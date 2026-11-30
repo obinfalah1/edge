@@ -1120,15 +1120,21 @@ class _SeaPainter extends CustomPainter {
     final band = math.min(size.height, 220.0 + 160 * sunsetK);
     final r = Offset.zero & size;
     // Water is brightest at the horizon, where it mirrors the sky, and
-    // darkens toward the viewer.
+    // darkens toward the viewer. At sunrise and sunset it mirrors the sky's
+    // ramp upside down and darker: gold on the line, then orange, rose and
+    // violet, falling to deep indigo up close.
+    Color dim(Color c, double k) => Color.lerp(O.ink0, c, k)!;
+    final g = sunsetK;
+    final dayStops = [top, Color.lerp(top, deep, .3)!, Color.lerp(top, deep, .55)!, Color.lerp(top, deep, .8)!, deep];
+    final duskStops = [dim(O.duskGold, .88), dim(O.duskOrange, .78), dim(O.duskRose, .6), dim(O.duskViolet, .5), deep];
     canvas.drawRect(
         r,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [top, Color.lerp(top, deep, .65)!, deep],
-            stops: [0, band * .35 / size.height, band / size.height],
+            colors: [for (var i = 0; i < 5; i++) Color.lerp(dayStops[i], duskStops[i], g)!],
+            stops: [0, band * .08 / size.height, band * .22 / size.height, band * .45 / size.height, band / size.height],
           ).createShader(r));
     // Haze where sea meets sky.
     canvas.drawRect(
@@ -1155,6 +1161,24 @@ class _SeaPainter extends CustomPainter {
             ..shader = RadialGradient(colors: [O.sunGlint.withValues(alpha: .45 * glow), O.sunGlint.withValues(alpha: 0)])
                 .createShader(Rect.fromCircle(center: Offset.zero, radius: rad)));
       canvas.restore();
+    }
+
+    // The low sun's own reflection: a stretched, broken copy of the disc
+    // standing on the sea line, before the glitter path takes over.
+    if (glow > .2 && glint) {
+      const sunR = 24.0;
+      final len = band * .16;
+      final rp = Paint()..strokeCap = StrokeCap.round;
+      for (var y = 1.0; y < len; y += 2.6) {
+        final k = y / len;
+        final shimmer = .7 + .3 * math.sin(time * 2.1 + y * .9);
+        final half = sunR * (1 - .55 * k) * (.85 + .15 * math.sin(time * 1.3 + y));
+        final dx = math.sin(time * .8 + y * .4) * 1.2;
+        rp
+          ..strokeWidth = 1.6
+          ..color = Color.lerp(O.sunLowTop, O.sunLowFoot, k)!.withValues(alpha: (glow - .2) * 1.1 * (1 - k * .7) * shimmer);
+        canvas.drawLine(Offset(glintX - half + dx, y), Offset(glintX + half + dx, y), rp);
+      }
     }
 
     // Ripples: small and packed at the horizon, longer and looser up close.
