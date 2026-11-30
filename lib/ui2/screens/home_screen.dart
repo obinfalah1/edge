@@ -2425,8 +2425,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         builder: (c, _) {
           final now = SkyClock.instance.now;
           final day = SkyDays.on(now);
-          final sky = SkyModel.state(now, day,
-              dark: Theme.of(c).brightness == Brightness.dark);
+          // Today's sky follows the time of day, not the phone's dark mode:
+          // a morning looks like a morning (owner, 2026-11-30).
+          final sky = SkyModel.state(now, day, dark: false);
           final next = SkyDays.nextPrayer(now);
           final app = context.watch<AppState>();
           final fajrAt = app.fajrAlarmNext;

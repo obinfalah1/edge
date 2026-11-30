@@ -14,6 +14,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../l10n/app_localizations.dart';
@@ -200,18 +201,25 @@ class _AppShellState extends State<AppShell> {
                 listenable: SkyClock.instance,
                 builder: (c, _) {
                   final now = SkyClock.instance.now;
-                  return SukunSkyBackdrop(
-                      sky: SkyModel.state(now, SkyDays.on(now), dark: p.dark));
+                  final sky = SkyModel.state(now, SkyDays.on(now), dark: false); // Today's sky follows the time, not dark mode
+                  // The status bar's icons follow the sky too: dark over a
+                  // bright morning, light at night.
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: sky.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+                    child: SukunSkyBackdrop(sky: sky),
+                  );
                 },
               ),
             )
           else
             // Observatory: each tab is lit by the part of the sky it is about.
             Positioned.fill(
-                child: ObsBackdrop(
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+                  child: ObsBackdrop(
                     accent: _current.accent,
                     accent2: _current == ShellDomain.sleep ? C.indigo : null,
-                    seed: _current.index + 3)),
+                    seed: _current.index + 3))),
           SafeArea(
           child: Column(
             children: [
@@ -237,7 +245,7 @@ class _AppShellState extends State<AppShell> {
                           listenable: SkyClock.instance,
                           builder: (c, _) {
                             final now = SkyClock.instance.now;
-                            final light = SkyModel.state(now, SkyDays.on(now), dark: p.dark).light;
+                            final light = SkyModel.state(now, SkyDays.on(now), dark: false).light;
                             return Theme(
                               data: light ? _lightTheme : _darkTheme,
                               child: Builder(builder: (c) => widget.builder(c, d)),
@@ -257,7 +265,21 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
         ]),
-        bottomNavigationBar: _TabBar(current: _current, onTap: _select),
+        // On Today the bar follows the sky (bright glass by day), like the
+        // page above it; the other tabs follow the app's appearance.
+        bottomNavigationBar: _current == ShellDomain.today
+            ? ListenableBuilder(
+                listenable: SkyClock.instance,
+                builder: (c, _) {
+                  final now = SkyClock.instance.now;
+                  final light = SkyModel.state(now, SkyDays.on(now), dark: false).light;
+                  return Theme(
+                    data: light ? _lightTheme : _darkTheme,
+                    child: _TabBar(current: _current, onTap: _select),
+                  );
+                },
+              )
+            : _TabBar(current: _current, onTap: _select),
       ),
     );
   }
