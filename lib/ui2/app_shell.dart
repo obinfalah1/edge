@@ -206,7 +206,7 @@ class _AppShellState extends State<AppShell> {
                   // bright morning, light at night.
                   return AnnotatedRegion<SystemUiOverlayStyle>(
                     value: sky.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-                    child: SukunSkyBackdrop(sky: sky),
+                    child: SukunSkyBackdrop(sky: sky, anchored: true),
                   );
                 },
               ),

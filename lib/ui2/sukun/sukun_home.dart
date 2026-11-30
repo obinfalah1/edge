@@ -5,6 +5,7 @@
 
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -17,34 +18,68 @@ import '../observatory.dart';
 
 /// The sky behind the whole Home tab: gradient, stars by night, and the warm
 /// glow on the side of the sky where the sun is low.
+/// Where the arc's horizon and the sun sit on screen, so the full-page sky
+/// can put its brightest colour and the sunset glow exactly on the sea line.
+class SkyAnchor {
+  final double horizonY, sunX, sunY;
+  const SkyAnchor(this.horizonY, this.sunX, this.sunY);
+  @override
+  bool operator ==(Object other) =>
+      other is SkyAnchor && other.horizonY == horizonY && other.sunX == sunX && other.sunY == sunY;
+  @override
+  int get hashCode => Object.hash(horizonY, sunX, sunY);
+}
+
+final skyAnchor = ValueNotifier<SkyAnchor?>(null);
+
 class SukunSkyBackdrop extends StatelessWidget {
   final SkyState sky;
-  const SukunSkyBackdrop({super.key, required this.sky});
+  /// Follow the Today arc's horizon (the full-screen backdrop only).
+  final bool anchored;
+  const SukunSkyBackdrop({super.key, required this.sky, this.anchored = false});
 
   @override
   Widget build(BuildContext c) => CustomPaint(
-        painter: _SkyPainter(sky),
+        painter: _SkyPainter(sky, anchored ? skyAnchor : null),
         child: const SizedBox.expand(),
       );
 }
 
 class _SkyPainter extends CustomPainter {
   final SkyState sky;
-  _SkyPainter(this.sky);
+  final ValueNotifier<SkyAnchor?>? anchor;
+  _SkyPainter(this.sky, this.anchor) : super(repaint: anchor);
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     final k = sky.colors;
-    canvas.drawRect(
-        r,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [k.zenith, k.middle, k.middle, k.horizon.withValues(alpha: 1)],
-            stops: const [0, 0.38, 0.62, 1],
-          ).createShader(r));
+    final a = anchor?.value;
+    final glow = sky.isNight ? 0.0 : sky.horizonGlow;
+    if (a == null) {
+      canvas.drawRect(
+          r,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [k.zenith, k.middle, k.middle, k.horizon.withValues(alpha: 1)],
+              stops: const [0, 0.38, 0.62, 1],
+            ).createShader(r));
+    } else {
+      // The horizon colour lands on the sea line; at sunset it runs hot gold.
+      final hy = a.horizonY.clamp(80.0, size.height);
+      final low = Color.lerp(k.horizon, O.sunGlint, .45 * glow)!;
+      canvas.drawRect(
+          r,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [k.zenith, k.middle, k.horizon, low, low],
+              stops: [0, hy * .42 / size.height, hy * .86 / size.height, hy / size.height, 1],
+            ).createShader(r));
+    }
     // Stars: fixed positions, fading out as the sky brightens.
     // Stars only at night: a dark-mode morning is dark too, but not starry.
     final starAlpha = sky.isNight ? (1 - sky.daylight * 2.2).clamp(0.0, 1.0) : 0.0;
@@ -64,8 +99,12 @@ class _SkyPainter extends CustomPainter {
     // from its horizon down.
     {
       final (_, deep) = seaColors(sky);
-      final w = Rect.fromLTRB(0, size.height * 0.7, size.width, size.height);
+      final w = Rect.fromLTRB(0, a == null ? size.height * 0.7 : a.horizonY + 40, size.width, size.height);
       canvas.drawRect(w, Paint()..color = deep);
+    }
+    if (a != null) {
+      if (glow > 0.01) _sunset(canvas, size, a, glow);
+      return;
     }
     // Sunrise / sunset glow on the low sun's side (rising side on the left).
     if (sky.horizonGlow > 0.01) {
@@ -80,8 +119,58 @@ class _SkyPainter extends CustomPainter {
     }
   }
 
+  /// A low sun: a wide warm bloom around it, a hot core, and thin cloud
+  /// streaks lit gold on the sun's side and rose further away. Above the sea
+  /// line only.
+  void _sunset(Canvas canvas, Size size, SkyAnchor a, double glow) {
+    final k = sky.colors;
+    final hy = a.horizonY;
+    final w = size.width;
+    final sun = Offset(a.sunX, math.min(a.sunY, hy));
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, w, hy + 1));
+    void bloom(double rx, double ry, Color col, double alpha) {
+      canvas.save();
+      canvas.translate(sun.dx, sun.dy);
+      canvas.scale(1, ry / rx);
+      canvas.drawCircle(
+          Offset.zero,
+          rx,
+          Paint()
+            ..shader = RadialGradient(colors: [col.withValues(alpha: alpha), col.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: Offset.zero, radius: rx)));
+      canvas.restore();
+    }
+
+    bloom(w * 1.1, w * .55, k.horizon, .55 * glow);
+    bloom(w * .55, w * .22, O.sunGlint, .5 * glow);
+    bloom(w * .2, w * .09, C.white, .35 * glow);
+
+    final rnd = math.Random(31);
+    for (var i = 0; i < 7; i++) {
+      final y = hy - 26 - rnd.nextDouble() * 210;
+      final cx = rnd.nextDouble() * w;
+      final cw = 90 + rnd.nextDouble() * 220;
+      final ch = 3 + rnd.nextDouble() * 7;
+      final near = (1 - ((cx - sun.dx).abs() / w)).clamp(0.0, 1.0);
+      final lit = Color.lerp(Color.lerp(k.middle, O.cloudRose, .6)!, O.sunGlint, near)!;
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, y), width: cw, height: ch),
+          Paint()
+            ..color = lit.withValues(alpha: (.28 + .35 * near) * glow)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      // A darker top edge: the cloud's shadowed side.
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx + 6, y - ch * .6), width: cw * .8, height: ch * .7),
+          Paint()
+            ..color = k.middle.withValues(alpha: .22 * glow)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    }
+    canvas.restore();
+  }
+
   @override
-  bool shouldRepaint(_SkyPainter o) => o.sky != sky;
+  bool shouldRepaint(_SkyPainter o) => o.sky != sky || o.anchor != anchor;
 }
 
 /// Where a body sits on the arc: a true half circle standing on the horizon
@@ -203,15 +292,27 @@ class SukunSkyArc extends StatelessWidget {
           );
         } else {
           final low = sky.horizonGlow > 0.3;
+          // Near the horizon the sun looks a touch flattened and redder.
+          final near = (1 - (g.horizonY - pos.dy) / 60).clamp(0.0, 1.0) * sky.horizonGlow;
           body = _Halo(
             color: low ? C.orange : C.champagne,
             strength: 0.7,
             size: bodySize,
-            child: Image.asset('assets/sky/sun-disc.png',
-                width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
+            child: Transform.scale(
+              scaleY: 1 - .1 * near,
+              child: Image.asset('assets/sky/sun-disc.png',
+                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high,
+                  color: Color.lerp(C.white, O.sunsetRed, .5 * near), colorBlendMode: BlendMode.modulate),
+            ),
           );
         }
         final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final box = c.findRenderObject();
+          if (box is! RenderBox || !box.attached) return;
+          final o = box.localToGlobal(Offset.zero);
+          skyAnchor.value = SkyAnchor(o.dy + g.horizonY, o.dx + pos.dx, o.dy + pos.dy);
+        });
         return Stack(clipBehavior: Clip.none, children: [
           // The sea: from the horizon down past the bottom of the screen, with
           // slow waves and the sun's or moon's glint on it.
@@ -346,7 +447,7 @@ class SukunPrayerStrip extends StatelessWidget {
     final ink = sky.ink;
     // Very large text: five rows, name left and time right, the next one lit.
     if (bigText(c)) {
-      return Container(
+      return _Frost(R.rXl, Container(
         padding: const EdgeInsets.all(S.x1),
         decoration: O.glass(!sky.light, radius: R.rXl),
         child: Column(children: [
@@ -369,10 +470,10 @@ class SukunPrayerStrip extends StatelessWidget {
               ),
             ),
         ]),
-      );
+      ));
     }
     // A glass rail; the next prayer is lit like a lantern.
-    return Container(
+    return _Frost(R.rXl, Container(
       padding: const EdgeInsets.all(S.x1),
       decoration: O.glass(!sky.light, radius: R.rXl),
       child: Row(children: [
@@ -401,7 +502,7 @@ class SukunPrayerStrip extends StatelessWidget {
             ),
           ),
       ]),
-    );
+    ));
   }
 
   /// FigCraft dims the prayers already gone today (before the next one).
@@ -433,12 +534,29 @@ class SukunGlass extends StatelessWidget {
   Widget build(BuildContext c) => Pressable(
         onTap: onTap,
         semanticLabel: semanticLabel,
-        child: Container(
-          width: double.infinity,
-          padding: pad,
-          decoration: O.glass(!sky.light, tint: tint, radius: O.r26),
-          child: child,
+        child: _Frost(
+          O.r26,
+          Container(
+            width: double.infinity,
+            padding: pad,
+            decoration: O.glass(!sky.light, tint: tint, radius: O.r26),
+            child: child,
+          ),
         ),
+      );
+}
+
+/// Real glass frosts what moves behind it (the sea's sparkles), so text on
+/// it stays readable.
+class _Frost extends StatelessWidget {
+  final BorderRadius radius;
+  final Widget child;
+  const _Frost(this.radius, this.child);
+
+  @override
+  Widget build(BuildContext c) => ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: child),
       );
 }
 
@@ -780,8 +898,11 @@ class SukunVitals extends StatelessWidget {
 /// The sea's colour just under the horizon and its deep colour below.
 (Color, Color) seaColors(SkyState sky) {
   if (sky.isNight) return (O.waterTop, O.waterBottom);
-  final deep = sky.light ? O.seaDay : O.seaDusk;
-  return (Color.lerp(sky.colors.horizon, deep, .55)!, deep);
+  final glow = sky.horizonGlow;
+  final deep = Color.lerp(sky.light ? O.seaDay : O.seaDusk, O.seaDusk, glow)!;
+  // Water mirrors the sky at the horizon: at sunset it holds the gold.
+  final mirror = Color.lerp(sky.colors.horizon, O.sunGlint, .3 * glow)!;
+  return (Color.lerp(mirror, deep, .55 - .45 * glow)!, deep);
 }
 
 /// A slow-moving sea under the horizon: soft wave lines drifting sideways,
@@ -869,7 +990,8 @@ class _SeaPainter extends CustomPainter {
     final time = t.value;
     final w = size.width;
     final (top, deep) = seaColors(sky);
-    final band = math.min(size.height, 220.0);
+    final sunsetK = sky.isNight ? 0.0 : sky.horizonGlow;
+    final band = math.min(size.height, 220.0 + 160 * sunsetK);
     final r = Offset.zero & size;
     // Water is brightest at the horizon, where it mirrors the sky, and
     // darkens toward the viewer.
@@ -891,6 +1013,41 @@ class _SeaPainter extends CustomPainter {
             end: Alignment.bottomCenter,
             colors: [sky.colors.horizon.withValues(alpha: sky.isNight ? .25 : .55), sky.colors.horizon.withValues(alpha: 0)],
           ).createShader(Rect.fromLTWH(0, 0, w, 6)));
+
+    // Swells: broad soft troughs rolling slowly toward the viewer.
+    final glow = sky.isNight ? 0.0 : sky.horizonGlow;
+    final trough = Color.lerp(deep, O.ink0, .55)!;
+    for (var i = 0; i < 9; i++) {
+      final u = ((i + (time * .025) % 1) / 9);
+      final depth = u * u;
+      final y = depth * band;
+      final h = 1.5 + 9 * depth;
+      final fade = math.sin(math.pi * u);
+      final rr = Rect.fromLTWH(0, y - h / 2, w, h);
+      canvas.drawRect(
+          rr,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [trough.withValues(alpha: 0), trough.withValues(alpha: .22 * fade), trough.withValues(alpha: 0)],
+            ).createShader(rr));
+    }
+    // A low sun lays a wide warm sheen on the water under it.
+    if (glow > .01 && glint) {
+      canvas.save();
+      canvas.translate(glintX, 4);
+      canvas.scale(1, .3);
+      final rad = w * .55;
+      canvas.drawCircle(
+          Offset.zero,
+          rad,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..shader = RadialGradient(colors: [O.sunGlint.withValues(alpha: .45 * glow), O.sunGlint.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: Offset.zero, radius: rad)));
+      canvas.restore();
+    }
 
     // Ripples: small and packed at the horizon, longer and looser up close.
     final lit = Color.lerp(sky.colors.horizon, C.white, sky.isNight ? .1 : .45)!;
@@ -916,16 +1073,16 @@ class _SeaPainter extends CustomPainter {
     // The path of light under the sun or moon: a soft column, then sparkles
     // that break apart and widen as they come toward the viewer.
     final warm = !sky.isNight;
-    final col = warm ? O.sunGlint : O.pearl;
+    final col = warm ? Color.lerp(O.sunGlint, O.sunsetRed, .45 * glow)! : O.pearl;
     canvas.save();
-    canvas.translate(glintX, band * .32);
-    canvas.scale(1, 3.2);
+    canvas.translate(glintX, band * (.3 + .08 * glow));
+    canvas.scale(1, 3.2 + .8 * glow);
     canvas.drawCircle(
         Offset.zero,
         band * .11,
         Paint()
           ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(colors: [col.withValues(alpha: warm ? .16 : .12), col.withValues(alpha: 0)])
+          ..shader = RadialGradient(colors: [col.withValues(alpha: warm ? .14 + .06 * glow : .12), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: Offset.zero, radius: band * .11)));
     canvas.restore();
     final sp = Paint()
@@ -933,7 +1090,7 @@ class _SeaPainter extends CustomPainter {
       ..blendMode = BlendMode.plus;
     for (final f in _sparks) {
       final depth = f.u * f.u;
-      final spread = 4 + 34 * depth;
+      final spread = (4 + 34 * depth) * (1 + .6 * glow);
       final x = glintX + f.off * spread + math.sin(time * .6 + f.phase) * 1.5 * (.3 + depth);
       final y = 1 + depth * band * .9;
       final len = (2 + 14 * depth) * f.len;
@@ -941,7 +1098,7 @@ class _SeaPainter extends CustomPainter {
       final fade = 1 - f.off.abs() * .8;
       sp
         ..strokeWidth = .6 + 1.4 * depth
-        ..color = col.withValues(alpha: (warm ? .95 : .7) * on * fade * (1 - depth * .4));
+        ..color = col.withValues(alpha: (warm ? .9 : .7) * on * fade * (1 - depth * .6));
       canvas.drawLine(Offset(x - len / 2, y), Offset(x + len / 2, y), sp);
     }
   }

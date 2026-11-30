@@ -615,6 +615,8 @@ class O {
   static const seaDay = Color(0xFF3B78AE);
   static const seaDusk = Color(0xFF223052);
   static const sunGlint = Color(0xFFFFDCA6);
+  static const sunsetRed = Color(0xFFFF8A5C);
+  static const cloudRose = Color(0xFFE59A9A);
   static const tabPillLight = Color(0x141B2233);
   /// The selected tab by day (FigCraft #B07A2E).
   static const goldInk = Color(0xFFB07A2E);
