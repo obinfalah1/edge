@@ -274,10 +274,11 @@ class P {
 class F {
   static const _f = '.SF Pro Text';
   static const _fb = ['Manrope'];
-  /// Sukun's serif (titles and numerals). Bundled as 'Sukun Serif'; falls back
-  /// to the text face where it is missing.
-  static const _sf = 'Sukun Serif';
-  static const _sfb = ['.SF Pro Text', 'Manrope'];
+  /// Sukun's serif (titles and numerals): Bodoni 72, which ships with iOS
+  /// (owner's pick, 2026-11-30); the bundled Newsreader ('Sukun Serif') is
+  /// the fallback where it is missing.
+  static const _sf = 'Bodoni 72';
+  static const _sfb = ['Sukun Serif', '.SF Pro Text', 'Manrope'];
   static const _tab = [FontFeature.tabularFigures()];
 
   // The 7 steps.
@@ -600,6 +601,12 @@ class O {
   static const lightGlassRim = Color(0xFFFFFFFF);
   static const lightGlassStrong = Color(0xCCFFFFFF);
   static const lightGlassEdge = Color(0x1A1B2233);
+  static const clearLightTop = Color(0x52FFFFFF);
+  static const clearLightBottom = Color(0x2EFFFFFF);
+  static const clearLightEdge = Color(0x80FFFFFF);
+  static const clearDarkTop = Color(0x24FFFFFF);
+  static const clearDarkBottom = Color(0x0FFFFFFF);
+  static const clearDarkEdge = Color(0x33FFFFFF);
   /// The selected tab's pill: white 12 % by night, ink 7 % by day.
   static const tabPill = Color(0x2EFFFFFF);
   /// The App Store-style tab bar glass: a clear tint over a real blur.
@@ -659,7 +666,20 @@ class O {
 
   /// The frosted panel. [tint] lights it from the top-left with an accent.
   static BoxDecoration glass(bool dark,
-      {Color? tint, BorderRadius radius = R.rXl, bool strong = false}) {
+      {Color? tint, BorderRadius radius = R.rXl, bool strong = false, bool clear = false}) {
+    if (clear) {
+      // Today's cards over the sea: clear glass, so the water shows through;
+      // a light frost behind it and a bright rim carry the edge.
+      return BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark ? const [clearDarkTop, clearDarkBottom] : const [clearLightTop, clearLightBottom],
+        ),
+        border: Border.all(color: dark ? clearDarkEdge : clearLightEdge, width: 1),
+      );
+    }
     if (!dark) {
       // No drop shadow: under a see-through panel it shows through as a
       // dark slab. The rim and the fill carry the edge.
@@ -732,8 +752,8 @@ class GradientBoxBorder extends BoxBorder {
 
 /// Observatory type: the big serif page titles and numerals.
 class FO {
-  static const _sf = 'Sukun Serif';
-  static const _sfb = ['.SF Pro Text', 'Manrope'];
+  static const _sf = 'Bodoni 72';
+  static const _sfb = ['Sukun Serif', '.SF Pro Text', 'Manrope'];
   static const _tab = [FontFeature.tabularFigures()];
   static const page = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 40)],

@@ -564,7 +564,7 @@ class SukunPrayerStrip extends StatelessWidget {
     if (bigText(c)) {
       return _Frost(R.rXl, Container(
         padding: const EdgeInsets.all(S.x1),
-        decoration: O.glass(!sky.light, radius: R.rXl),
+        decoration: O.glass(!sky.light, radius: R.rXl, clear: true),
         child: Column(children: [
           for (final (name, t) in day.prayers)
             Semantics(
@@ -590,7 +590,7 @@ class SukunPrayerStrip extends StatelessWidget {
     // A glass rail; the next prayer is lit like a lantern.
     return _Frost(R.rXl, Container(
       padding: const EdgeInsets.all(S.x1),
-      decoration: O.glass(!sky.light, radius: R.rXl),
+      decoration: O.glass(!sky.light, radius: R.rXl, clear: true),
       child: Row(children: [
         for (final (name, t) in day.prayers)
           Expanded(
@@ -654,7 +654,7 @@ class SukunGlass extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: pad,
-            decoration: O.glass(!sky.light, tint: tint, radius: O.r26),
+            decoration: O.glass(!sky.light, tint: tint, radius: O.r26, clear: true),
             child: child,
           ),
         ),
@@ -671,7 +671,7 @@ class _Frost extends StatelessWidget {
   @override
   Widget build(BuildContext c) => ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: child),
+        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5), child: child),
       );
 }
 
@@ -1140,25 +1140,7 @@ class _SeaPainter extends CustomPainter {
             colors: [sky.colors.horizon.withValues(alpha: sky.isNight ? .25 : .55), sky.colors.horizon.withValues(alpha: 0)],
           ).createShader(Rect.fromLTWH(0, 0, w, 6)));
 
-    // Swells: broad soft troughs rolling slowly toward the viewer.
     final glow = sky.isNight ? 0.0 : sky.horizonGlow;
-    final trough = Color.lerp(deep, O.ink0, .55)!;
-    for (var i = 0; i < 9; i++) {
-      final u = ((i + (time * .025) % 1) / 9);
-      final depth = u * u;
-      final y = depth * band;
-      final h = 1.5 + 9 * depth;
-      final fade = math.sin(math.pi * u);
-      final rr = Rect.fromLTWH(0, y - h / 2, w, h);
-      canvas.drawRect(
-          rr,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [trough.withValues(alpha: 0), trough.withValues(alpha: .22 * fade), trough.withValues(alpha: 0)],
-            ).createShader(rr));
-    }
     // A low sun lays a wide warm sheen on the water under it.
     if (glow > .01 && glint) {
       canvas.save();
@@ -1180,6 +1162,7 @@ class _SeaPainter extends CustomPainter {
     final shade = Color.lerp(deep, O.ink0, .5)!;
     final pt = Paint()..strokeCap = StrokeCap.round;
     for (final f in _ripples) {
+      if (f.dark) continue; // no dark lines on the water (owner)
       final depth = f.u * f.u;
       final s = .12 + depth;
       final len = (3 + 30 * s) * f.len;
