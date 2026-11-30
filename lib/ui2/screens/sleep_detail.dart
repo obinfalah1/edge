@@ -13,6 +13,8 @@ import '../../l10n/display_text.dart';
 // constants — it is the user's own distribution, so it cannot be wrong about
 // somebody it was never fitted to.
 
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui show ImageFilter;
 
@@ -34,6 +36,7 @@ import '../profile/devices.dart' show DeviceFilter;
 import '../profile/profile.dart' show ProfileAvatar;
 import '../ui2.dart';
 import '../../sky/sky_clock.dart';
+import '../../sky/sky_model.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
@@ -1061,7 +1064,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ]);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: S.x6),
+      const SizedBox(height: S.x3),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.x1),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1114,8 +1117,19 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ]),
       ),
 
+      // The breathing sky (owner, 2026-11-30): a sun by day, a moon by night,
+      // its glow swelling at last night's own breathing pace, and one line
+      // about tonight.
+      const SizedBox(height: S.x2),
+      _BreathingSky(breathsPerMin: _breaths(n)),
+      if (_tonightLine(d) case final line?)
+        Padding(
+          padding: const EdgeInsets.only(top: S.x2),
+          child: Text(line, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
+        ),
+
       if (stages.isNotEmpty) ...[
-        const SizedBox(height: S.x6),
+        const SizedBox(height: S.x5),
         _StageLanes(
           runs: stages,
           fajr: fajr?.$1,
@@ -1126,7 +1140,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ),
       ],
 
-      const SizedBox(height: S.x6),
+      const SizedBox(height: S.x4),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if ((n['in_bed_min'] as num?) case final b?) Expanded(child: quiet('In bed', hm(b))),
         if (awake != null) Expanded(child: quiet('Awake', hm(awake))),
@@ -1134,6 +1148,34 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ]),
 
     ]);
+  }
+
+  /// Last night's breathing rate, for the sky's pace; a calm 14 when the band
+  /// did not measure it.
+  static double _breaths(Map<String, dynamic> n) {
+    final r = n['resp'];
+    final v = r is Map ? r['value'] as num? : null;
+    return (v == null || v <= 4 || v > 40) ? 14 : v.toDouble();
+  }
+
+  /// One line about tonight, changing with the time of day. Only for the
+  /// latest night: bedtime and debt are today's plan, not a past night's.
+  String? _tonightLine(SleepData d) {
+    final bed = d.bedtime.value;
+    if (!d.isLatestNight || bed == null) return null;
+    final debt = d.debt.value ?? 0;
+    final b = bed.round() % (24 * 60);
+    final h = b ~/ 60, m = b % 60;
+    final at = '${h % 12 == 0 ? 12 : h % 12}:${m.toString().padLeft(2, '0')} ${h < 12 ? 'AM' : 'PM'}';
+    final now = SkyClock.instance.now;
+    final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
+    final mins = now.hour * 60 + now.minute;
+    // Past bedtime: from bedtime itself until 4 AM.
+    final past = (b >= 12 * 60 && (mins >= b || mins < 4 * 60)) || (b < 12 * 60 && mins >= b && mins < 4 * 60 + b);
+    if (sky.isNight) return past ? 'Past your bedtime · rest well' : 'Bed by $at';
+    if (sky.phase == SkyPhase.sunset || sky.phase == SkyPhase.dusk) return 'Wind down soon · bed by $at';
+    if (debt < 15) return 'You caught up last night';
+    return 'Tonight, aim for bed by $at to catch up ${hm(debt)}';
   }
 
   /// A small handle: swipe it up (or tap it) for the full details.
@@ -3167,7 +3209,7 @@ class _StageLanes extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final gold = p.on(C.champagne);
-    const lane = 34.0;
+    const lane = 30.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
         height: lane * 4 + 18,
@@ -3248,7 +3290,7 @@ class _LanesPainter extends CustomPainter {
       canvas.drawLine(Offset(x, _y(runs[i].$3)), Offset(x, _y(runs[i + 1].$3)),
           Paint()..color = ink.withValues(alpha: .18)..strokeWidth = 1);
     }
-    const bar = 18.0;
+    const bar = 16.0;
     for (final (a, b, st) in runs) {
       final col = Hypnogram.pigment[st]!;
       final r = Rect.fromLTRB(a * size.width, _y(st) - bar / 2, math.max(a * size.width + 3, b * size.width), _y(st) + bar / 2);
@@ -3265,4 +3307,163 @@ class _LanesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LanesPainter o) => o.runs != runs || o.fajr != fajr || o.ink != ink;
+}
+
+final _underTest = Platform.environment.containsKey('FLUTTER_TEST');
+
+/// The sky above the night chart: a soft sun over a thin horizon by day
+/// (rising in the morning, higher in the afternoon, sinking at sunset) and the
+/// crescent moon with a few faint stars by night. Its glow swells and fades at
+/// [breathsPerMin], last night's own breathing. Still under reduced motion,
+/// off-screen and in tests.
+class _BreathingSky extends StatefulWidget {
+  final double breathsPerMin;
+  const _BreathingSky({required this.breathsPerMin});
+  @override
+  State<_BreathingSky> createState() => _BreathingSkyState();
+}
+
+class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserver {
+  Timer? _timer;
+  final _t = ValueNotifier<double>(0);
+  final _clock = Stopwatch();
+  bool _visible = true, _foreground = true;
+
+  void _sync() {
+    final on = Motion.enabled(context) && !_underTest && _visible && _foreground;
+    if (on && _timer == null) {
+      _clock.start();
+      _timer = Timer.periodic(Motion.seaFrame, (_) => _t.value = _clock.elapsedMilliseconds / 1000);
+    } else if (!on && _timer != null) {
+      _timer!.cancel();
+      _timer = null;
+      _clock.stop();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.valuesOf(context).enabled;
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return ListenableBuilder(
+      listenable: SkyClock.instance,
+      builder: (c, _) {
+        final now = SkyClock.instance.now;
+        final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
+        final night = sky.isNight;
+        return ExcludeSemantics(
+          child: SizedBox(
+            width: double.infinity,
+            height: 116,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _BreathPainter(_t, widget.breathsPerMin, sky, p.ink),
+                  ),
+                ),
+              ),
+              if (night)
+                // The real moon for tonight's phase, breathing with its glow.
+                ValueListenableBuilder<double>(
+                  valueListenable: _t,
+                  builder: (c, t, _) {
+                    final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
+                    return Transform.scale(
+                      scale: 1 + .025 * b,
+                      child: Image.asset(
+                          'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                          width: 50, height: 50, filterQuality: FilterQuality.high),
+                    );
+                  },
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BreathPainter extends CustomPainter {
+  final ValueNotifier<double> t;
+  final double rate;
+  final SkyState sky;
+  final Color ink;
+  _BreathPainter(this.t, this.rate, this.sky, this.ink) : super(repaint: t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = .5 + .5 * math.sin(t.value * 2 * math.pi * rate / 60); // 0..1, one breath
+    final c = size.center(Offset.zero);
+    void glow(Offset at, double r, Color col, double a) => canvas.drawCircle(
+        at, r, Paint()..shader = RadialGradient(colors: [col.withValues(alpha: a), col.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: at, radius: r)));
+    if (sky.isNight) {
+      // A wide soft halo that breathes, and a few stars twinkling slowly.
+      glow(c, 58 + 9 * b, O.pearl, .16 + .12 * b);
+      final rnd = math.Random(9);
+      for (var i = 0; i < 9; i++) {
+        final at = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+        if ((at - c).distance < 50) continue;
+        final tw = .35 + .65 * (.5 + .5 * math.sin(t.value * (.4 + rnd.nextDouble() * .5) + i * 1.7));
+        canvas.drawCircle(at, .9 + rnd.nextDouble() * .8, Paint()..color = O.star.withValues(alpha: .7 * tw));
+      }
+      return;
+    }
+    // By day: a thin horizon and the sun on it, higher through the day.
+    final horizon = size.height * .78;
+    final warm = sky.horizonGlow.clamp(0.0, 1.0);
+    final lift = switch (sky.phase) {
+      SkyPhase.dawn => .18,
+      SkyPhase.morning => .45,
+      SkyPhase.noon => .62,
+      SkyPhase.afternoon => .5,
+      SkyPhase.sunset => .04,
+      _ => .3,
+    };
+    final sunY = horizon - lift * size.height * .7;
+    final sun = Offset(c.dx, sunY);
+    final core = Color.lerp(O.sunCore, O.sunLowMid, warm)!;
+    final halo = Color.lerp(O.sunHalo, O.sunsetRed, warm)!;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, horizon));
+    glow(sun, 54 + 10 * b, halo, .30 + .18 * b);
+    glow(sun, 28 + 4 * b, core, .55 + .2 * b);
+    canvas.drawCircle(sun, 15, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 15)));
+    canvas.restore();
+    // The horizon line, brighter right under the sun.
+    canvas.drawLine(Offset(size.width * .12, horizon), Offset(size.width * .88, horizon),
+        Paint()..shader = LinearGradient(colors: [ink.withValues(alpha: 0), ink.withValues(alpha: .28), ink.withValues(alpha: 0)])
+            .createShader(Rect.fromLTWH(0, horizon - 1, size.width, 2))..strokeWidth = 1);
+  }
+
+  @override
+  bool shouldRepaint(_BreathPainter o) => o.sky != sky || o.rate != rate || o.ink != ink;
 }
