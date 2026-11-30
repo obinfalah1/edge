@@ -610,6 +610,11 @@ class O {
   /// Night water below the horizon on Today (FigCraft: #1A1830 → #080A14).
   static const waterTop = Color(0xEB1A1830);
   static const waterBottom = Color(0xF5080A14);
+  /// The sea's deep colour by day and at dawn or sunset, and the glint of the
+  /// sun on it (the moon's is [pearl]).
+  static const seaDay = Color(0xFF3B78AE);
+  static const seaDusk = Color(0xFF223052);
+  static const sunGlint = Color(0xFFFFDCA6);
   static const tabPillLight = Color(0x141B2233);
   /// The selected tab by day (FigCraft #B07A2E).
   static const goldInk = Color(0xFFB07A2E);

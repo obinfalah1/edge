@@ -3,9 +3,11 @@
 // the Sukun app (TodayPage.swift / SkyBackdrop.swift); the colours come from
 // lib/sky/sky_model.dart, so this file declares no pigment of its own.
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../sky/sky_model.dart';
@@ -58,18 +60,12 @@ class _SkyPainter extends CustomPainter {
         canvas.drawCircle(Offset(x, y), s, paint);
       }
     }
-    // Observatory: by night the bottom of the sky (behind the tab bar) is the
-    // same dark water the arc lays from its horizon down.
-    if (sky.isNight) {
+    // The bottom of the page (behind the tab bar) is the same sea the arc lays
+    // from its horizon down.
+    {
+      final (_, deep) = seaColors(sky);
       final w = Rect.fromLTRB(0, size.height * 0.7, size.width, size.height);
-      canvas.drawRect(
-          w,
-          Paint()
-            ..shader = const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [O.waterTop, O.waterBottom],
-            ).createShader(w));
+      canvas.drawRect(w, Paint()..color = deep);
     }
     // Sunrise / sunset glow on the low sun's side (rising side on the left).
     if (sky.horizonGlow > 0.01) {
@@ -217,28 +213,21 @@ class SukunSkyArc extends StatelessWidget {
         }
         final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
         return Stack(clipBehavior: Clip.none, children: [
-          // Observatory: by night the land below the horizon is dark water,
-          // from the horizon line down past the bottom of the screen, so the
-          // rail, the card and the tab bar sit on near-black as in FigCraft.
-          if (sky.isNight)
-            Positioned(
-              left: -S.x16,
-              right: -S.x16,
-              top: g.horizonY + 1,
-              height: 1400,
-              child: const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [O.waterTop, O.waterBottom],
-                      stops: [0, .35],
-                    ),
-                  ),
-                ),
+          // The sea: from the horizon down past the bottom of the screen, with
+          // slow waves and the sun's or moon's glint on it.
+          Positioned(
+            left: -S.x16,
+            right: -S.x16,
+            top: g.horizonY + 1,
+            height: 1400,
+            child: IgnorePointer(
+              child: SukunSea(
+                sky: sky,
+                glintX: pos.dx + S.x16,
+                glint: pos.dy < g.horizonY,
               ),
             ),
+          ),
           Positioned.fill(child: CustomPaint(painter: _ArcPainter(g, f, sky.ink, tone, sky.accent, marks))),
           // Only what is above the horizon shows.
           Positioned.fill(
@@ -785,4 +774,139 @@ class SukunVitals extends StatelessWidget {
         ? Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: stones)
         : Column(mainAxisSize: MainAxisSize.min, children: stones);
   }
+}
+
+
+/// The sea's colour just under the horizon and its deep colour below.
+(Color, Color) seaColors(SkyState sky) {
+  if (sky.isNight) return (O.waterTop, O.waterBottom);
+  final deep = sky.light ? O.seaDay : O.seaDusk;
+  return (Color.lerp(sky.colors.horizon, deep, .55)!, deep);
+}
+
+/// A slow-moving sea under the horizon: soft wave lines drifting sideways,
+/// closer together near the horizon, and a shimmering column of light under
+/// the sun or the moon. About 15 frames a second, only while Today is on
+/// screen, and still when the platform asks for reduced motion.
+class SukunSea extends StatefulWidget {
+  final SkyState sky;
+  /// Where the body is, across the sea's own width.
+  final double glintX;
+  /// Whether the body is up (it has a reflection only then).
+  final bool glint;
+  const SukunSea({super.key, required this.sky, required this.glintX, required this.glint});
+
+  @override
+  State<SukunSea> createState() => _SukunSeaState();
+}
+
+final _underTest = Platform.environment.containsKey('FLUTTER_TEST');
+
+class _SukunSeaState extends State<SukunSea> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_tick);
+  final _t = ValueNotifier<double>(0);
+  int _lastMs = -1000;
+
+  void _tick(Duration elapsed) {
+    final ms = elapsed.inMilliseconds;
+    if (ms - _lastMs < 66) return; // ~15 fps is plenty for a slow sea
+    _lastMs = ms;
+    _t.value = ms / 1000;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Widget tests pump until idle; a sea that never stops would never settle.
+    final on = Motion.enabled(context) && !_underTest;
+    if (on && !_ticker.isActive) _ticker.start();
+    if (!on && _ticker.isActive) _ticker.stop();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) => RepaintBoundary(
+        child: CustomPaint(
+          painter: _SeaPainter(widget.sky, widget.glintX, widget.glint, _t),
+          child: const SizedBox.expand(),
+        ),
+      );
+}
+
+class _SeaPainter extends CustomPainter {
+  final SkyState sky;
+  final double glintX;
+  final bool glint;
+  final ValueNotifier<double> t;
+  _SeaPainter(this.sky, this.glintX, this.glint, this.t) : super(repaint: t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final time = t.value;
+    final (top, deep) = seaColors(sky);
+    final band = math.min(size.height, 160.0);
+    final r = Rect.fromLTWH(0, 0, size.width, size.height);
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, deep],
+            stops: [0, band / size.height],
+          ).createShader(r));
+
+    // Wave lines: tight near the horizon, wider and stronger toward the viewer.
+    final crest = sky.isNight ? SkyModel.lightInk : C.white;
+    for (var i = 0; i < 16; i++) {
+      final y = 3 + math.pow(i, 1.55) * 5.2;
+      if (y > band) break;
+      final amp = 0.5 + i * 0.22;
+      final len = 22.0 + i * 9;
+      final speed = (0.22 + i * 0.02) * (i.isEven ? 1 : -1);
+      final phase = time * speed + i * 1.7;
+      final path = Path();
+      for (var x = 0.0; x <= size.width; x += 4) {
+        final yy = y + math.sin(x / len * 2 * math.pi + phase) * amp;
+        x == 0 ? path.moveTo(x, yy) : path.lineTo(x, yy);
+      }
+      final a = (sky.isNight ? .12 : .24) * (1 - i / 22);
+      canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .7 + i * .05
+            ..color = crest.withValues(alpha: a));
+    }
+
+    // The glint: short bright strokes under the body, breaking up as they near.
+    if (glint) {
+      final warm = !sky.isNight;
+      final col = warm ? O.sunGlint : O.pearl;
+      for (var j = 0; j < 20; j++) {
+        final y = 2.0 + j * 4.5;
+        if (y > band) break;
+        final flick = .55 + .45 * math.sin(time * 1.6 + j * 1.9);
+        final half = (6 + j * 1.8) * (.55 + .45 * math.sin(time * .9 + j * 2.3));
+        final dx = math.sin(time * .7 + j) * 2.5;
+        final a = (1 - j / 20) * (warm ? .8 : .55) * flick;
+        canvas.drawLine(
+            Offset(glintX - half + dx, y),
+            Offset(glintX + half + dx, y),
+            Paint()
+              ..strokeWidth = 2.0
+              ..strokeCap = StrokeCap.round
+              ..color = col.withValues(alpha: a));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeaPainter o) => o.sky != sky || o.glintX != glintX || o.glint != glint;
 }

@@ -241,7 +241,8 @@ class _AppShellState extends State<AppShell> {
                     // old shell built all forty screens' worth of state on launch.
                     for (final d in ShellDomain.values)
                       if (_built.contains(d) && d == ShellDomain.today)
-                        ListenableBuilder(
+                        // The sea only moves while Today is the tab on screen.
+                        TickerMode(enabled: _current == ShellDomain.today, child: ListenableBuilder(
                           listenable: SkyClock.instance,
                           builder: (c, _) {
                             final now = SkyClock.instance.now;
@@ -251,7 +252,7 @@ class _AppShellState extends State<AppShell> {
                               child: Builder(builder: (c) => widget.builder(c, d)),
                             );
                           },
-                        )
+                        ))
                       else if (_built.contains(d))
                         widget.builder(c, d)
                       else

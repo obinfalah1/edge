@@ -168,6 +168,8 @@ Widget _onSky(SkyState sky, Widget child) => Stack(children: [
     ]);
 
 Map<String, Widget> componentCases() => {
+      'sukun_sea': _onSky(_sukunNight,
+          SizedBox(height: 160, child: SukunSea(sky: _sukunNight, glintX: 200, glint: true))),
       'sukun_header': _onSky(_sukunNight, SukunHeader(
           sky: _sukunNight, now: DateTime(2026, 11, 22, 20, 49), hijri: _sukunDay.hijriText,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
