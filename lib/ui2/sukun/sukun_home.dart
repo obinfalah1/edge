@@ -1655,7 +1655,9 @@ Widget litMoon(Widget moon, {required double size, required Color sky}) => Sized
             1, 0, 0, 0, 0, //
             0, 1, 0, 0, 0, //
             0, 0, 1, 0, 0, //
-            .47, 1.57, .16, 0, 0,
+            // Steep: every lit pixel, craters included, stays fully solid;
+            // only the near-black dark side fades out.
+            1.28, 4.29, .43, 0, -30,
           ]),
           child: moon,
         ),
