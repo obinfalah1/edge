@@ -842,22 +842,16 @@ class SukunMoreHint extends StatelessWidget {
         semanticLabel: label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: S.tap),
-          // It sits on moving water: a frosted pill keeps it readable.
-          child: Center(
-            widthFactor: 1,
-            child: _Frost(
-              R.rPill,
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: 6),
-                decoration: O.glass(!sky.light, radius: R.rPill, strong: true),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label, style: F.cap.copyWith(color: sky.ink, fontWeight: FontWeight.w700)),
-                  const SizedBox(width: S.x1),
-                  Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.8)),
-                ]),
-              ),
-            ),
-          ),
+          // Text only (owner): full ink and a soft halo of the water's own
+          // shade keep it legible over the moving sea without a box.
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label,
+                style: F.cap.copyWith(color: sky.ink, fontWeight: FontWeight.w700, shadows: [
+                  Shadow(color: (sky.light ? C.white : O.ink0).withValues(alpha: .55), blurRadius: 6),
+                ])),
+            const SizedBox(width: S.x1),
+            Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.8)),
+          ]),
         ),
       );
 }
