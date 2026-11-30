@@ -1232,8 +1232,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     const h = 120.0;
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('Average ${hm(avg)}', style: FO.cardHead.copyWith(color: p.ink))),
+        // Two lines' worth that wrap at large text instead of overflowing.
+        Wrap(spacing: S.x3, runSpacing: S.x1, alignment: WrapAlignment.spaceBetween, children: [
+          Text('Average ${hm(avg)}', style: FO.cardHead.copyWith(color: p.ink)),
           Text('$atOrOver of ${nights.length} met your need', style: FO.rowSub.copyWith(color: p.ink2)),
         ]),
         const SizedBox(height: S.x3),
