@@ -25,7 +25,7 @@ import 'fajr_alarm.dart'
 /// Whether this build has prayer buzzes at all. The "Fajr only" build sets
 /// it false: the band's alarm is then exactly the Fajr + weekly alarm it was
 /// before prayer buzzes, and the Alarm screen has no Prayer buzzes section.
-const bool kPrayerBuzzes = true;
+const bool kPrayerBuzzes = false;
 
 enum Prayer {
   dhuhr('Dhuhr', 'الظهر', 'prayer_buzz_on_dhuhr'),
