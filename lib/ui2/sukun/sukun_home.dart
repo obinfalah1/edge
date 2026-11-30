@@ -1641,22 +1641,25 @@ bool skySceneIsDark(DateTime at) => skyTopIsDark(SkyModel.state(at, SkyDays.on(a
 
 
 /// The moon with a see-through dark side (owner, 2026-11-30, on device:
-/// keep it dark, but let the sky show through it). Three layers: a disc of
-/// the sky's own colour, so no star shows through the moon; the moon at
-/// low opacity, which leaves its dark side a soft shadow of that sky; and
-/// the moon again with only its lit part kept (alpha from brightness).
-Widget litMoon(Widget moon, {required double size, required Color sky}) => SizedBox.square(
+/// the dark side should be see-through, with the moon itself showing in it).
+/// Layers: a disc of the sky's own colour, so no star shows through; the
+/// full moon, faint, so the dark side is the moon's own surface in shadow;
+/// and the moon of tonight's phase with only its lit part kept, solid.
+Widget litMoon(Widget moon, {required double size, required Color sky, double ghost = .26}) => SizedBox.square(
       dimension: size,
       child: Stack(alignment: Alignment.center, children: [
         Container(decoration: BoxDecoration(shape: BoxShape.circle, color: sky)),
-        Opacity(opacity: .22, child: moon),
+        Opacity(
+          opacity: ghost,
+          child: Image.asset('assets/sky/moon-15.png', width: size, height: size, filterQuality: FilterQuality.high),
+        ),
         ColorFiltered(
           colorFilter: const ColorFilter.matrix([
             1, 0, 0, 0, 0, //
             0, 1, 0, 0, 0, //
             0, 0, 1, 0, 0, //
-            // Steep: every lit pixel, craters included, stays fully solid;
-            // only the near-black dark side fades out.
+            // Steep: every lit pixel stays fully solid; only the dark side
+            // fades out, leaving the faint full moon under it.
             1.28, 4.29, .43, 0, -30,
           ]),
           child: moon,
