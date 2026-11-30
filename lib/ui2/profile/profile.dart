@@ -17,6 +17,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../ui2.dart';
+import '../../platform/app_icon.dart';
 import '../guides/guide_catalogue.dart' show bandGenerationOf;
 import '../guides/help_screen.dart' show HelpScreen;
 import '../screens/home_screen.dart' show deviceBatteryOf;
@@ -195,38 +196,27 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    String? name;
-    try {
-      name = c.select<AppState, String?>((a) => a.user?['name'] as String?);
-    } catch (_) {
-      // No AppState above us (goldens): the plain glyph.
-    }
-    final initial = (name ?? '').trim();
+    // The app's own icon (the one on the home screen), as a small app-icon
+    // tile with a lit rim (owner, 2026-11-30).
     return Pressable(
       semanticLabel:
           AppLocalizations.of(c)?.homeProfileSettings ?? 'Profile and settings',
       onTap: () => openProfile(c),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        // Observatory: one glowing periwinkle orb on every tab.
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [p.fill(C.blue), p.fill(C.indigo)]),
-          border: Border.all(color: C.white.withValues(alpha: .35)),
-          boxShadow: p.dark ? O.glow(C.blue, a: .45, r: 16) : null,
+      child: ValueListenableBuilder<AppIconChoice>(
+        valueListenable: AppIcon.shown,
+        builder: (c, icon, _) => Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            borderRadius: O.r10,
+            border: Border.all(color: C.white.withValues(alpha: .28)),
+            boxShadow: p.dark ? O.glow(C.blue, a: .25, r: 14) : null,
+          ),
+          child: ClipRRect(
+            borderRadius: O.r10,
+            child: Image.asset(icon.asset, fit: BoxFit.cover),
+          ),
         ),
-        child: initial.isEmpty
-            ? Icon(LucideIcons.user, size: 18, color: p.inkOnFill)
-            : ExcludeSemantics(
-                child: Text(initial.characters.first.toUpperCase(),
-                    style: F.body.copyWith(
-                        color: p.inkOnFill, fontWeight: FontWeight.w600)),
-              ),
       ),
     );
   }

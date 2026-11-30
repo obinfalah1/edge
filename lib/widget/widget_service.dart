@@ -1,3 +1,4 @@
+import 'dart:convert';
 // Widget bridge — writes a small snapshot of today's metrics into the shared App
 // Group so the iOS WidgetKit extension (and Android widget) can render them with
 // no network. Called whenever the app loads /today or finishes a sync. The widget
@@ -19,6 +20,7 @@ import '../data/local_repository.dart';
 import '../models/metric.dart';
 import '../models/payloads.dart';
 import '../ui2/screens/home_screen.dart' show readinessBand;
+import '../sky/sky_clock.dart' show SkyDays;
 
 class WidgetService {
   static const _platform = MethodChannel('openstrap/ios_config');
@@ -35,6 +37,12 @@ class WidgetService {
 
   /// WidgetKit "kind" for the lock-screen Band Battery widget (Swift).
   static const String _batteryIOSName = 'OpenStrapBatteryWidget';
+
+  /// WidgetKit "kind" for the Observatory sky widget (next prayer, sun or
+  /// moon on its arc, the prayer rail, the Fajr alarm and the three rings).
+  /// iOS only; the Android name is a no-op placeholder.
+  static const String _skyIOSName = 'OpenStrapSkyWidget';
+  static const String _skyAndroidName = 'OpenStrapSkyWidgetProvider';
   static const String _androidName = 'OpenStrapWidgetProvider';
 
   /// Android provider class for the Band Battery widget.
@@ -46,6 +54,7 @@ class WidgetService {
   /// nobody told it to re-read is the failure this list exists to stop.
   static const List<(String, String)> _snapshotWidgets = [
     (_iOSName, _androidName),
+    (_skyIOSName, _skyAndroidName),
     ('OpenStrapSleepWidget', 'SleepWidgetProvider'),
     ('OpenStrapOvernightWidget', 'OvernightWidgetProvider'),
   ];
@@ -493,6 +502,47 @@ class WidgetService {
       await HomeWidget.updateWidget(
           iOSName: _batteryIOSName, androidName: _batteryAndroidName);
       await _syncWatch();
+    } catch (_) {/* widgets unavailable / not configured yet — ignore */}
+  }
+
+  /// The sky widget's own keys: today's and tomorrow's prayer times (with
+  /// sunrise, flagged `r`) as JSON, the Hijri date, the Fajr alarm, and the
+  /// band's battery days. All straight from what the app already holds — the
+  /// prayer cache the Fajr fetch fills, the armed alarm, the battery
+  /// forecaster — and absent as a sentinel, never a guess.
+  static Future<void> pushSky({
+    required DateTime? fajrNext,
+    required bool fajrEnabled,
+    required bool onBand,
+    required int offsetMinutes,
+    required double? batteryDays,
+  }) async {
+    try {
+      await init();
+      final now = DateTime.now();
+      final times = <Map<String, Object>>[];
+      String hijri = '';
+      for (var d = 0; d < 2; d++) {
+        final day = SkyDays.on(DateTime(now.year, now.month, now.day + d));
+        if (day == null) continue;
+        if (d == 0) hijri = day.hijriText ?? '';
+        int ep(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+        times.add({'n': 'Fajr', 't': ep(day.fajr)});
+        times.add({'n': 'Sunrise', 't': ep(day.sunrise), 'r': 1});
+        times.add({'n': 'Dhuhr', 't': ep(day.dhuhr)});
+        times.add({'n': 'Asr', 't': ep(day.asr)});
+        times.add({'n': 'Maghrib', 't': ep(day.maghrib)});
+        times.add({'n': 'Isha', 't': ep(day.isha)});
+      }
+      await HomeWidget.saveWidgetData<String>('sky_times', jsonEncode(times));
+      await HomeWidget.saveWidgetData<String>('sky_hijri', hijri);
+      await HomeWidget.saveWidgetData<int>(
+          'fajr_next', fajrNext == null ? -1 : fajrNext.millisecondsSinceEpoch ~/ 1000);
+      await HomeWidget.saveWidgetData<bool>('fajr_enabled', fajrEnabled);
+      await HomeWidget.saveWidgetData<bool>('fajr_on_band', onBand);
+      await HomeWidget.saveWidgetData<int>('fajr_offset', offsetMinutes);
+      await HomeWidget.saveWidgetData<double>('batt_days', batteryDays ?? -1);
+      await HomeWidget.updateWidget(iOSName: _skyIOSName, androidName: _skyAndroidName);
     } catch (_) {/* widgets unavailable / not configured yet — ignore */}
   }
 

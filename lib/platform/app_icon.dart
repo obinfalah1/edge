@@ -45,6 +45,14 @@ enum AppIconChoice {
 class AppIcon {
   static const _ch = MethodChannel('openstrap/app_icon');
 
+  /// The icon on the home screen, for in-app places that show it (the
+  /// profile button). Read from iOS once, then kept current by [set].
+  static final ValueNotifier<AppIconChoice> shown = () {
+    final n = ValueNotifier(AppIconChoice.colourful);
+    current().then((c) => n.value = c);
+    return n;
+  }();
+
   /// Whether this device can change its home-screen icon at all. False off
   /// iOS, and false on the managed configurations where iOS refuses.
   static Future<bool> available() async {
@@ -76,8 +84,10 @@ class AppIcon {
   static Future<bool> set(AppIconChoice choice) async {
     if (defaultTargetPlatform != TargetPlatform.iOS) return false;
     try {
-      return await _ch.invokeMethod<bool>('set', {'name': choice.wireName}) ??
+      final ok = await _ch.invokeMethod<bool>('set', {'name': choice.wireName}) ??
           false;
+      if (ok) shown.value = choice;
+      return ok;
     } catch (e) {
       debugPrint('[app_icon] set(${choice.name}) failed: $e');
       return false;

@@ -87,6 +87,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         if (!mounted || loc.code == lastCode) return;
         lastCode = loc.code;
         unawaited(WidgetService.refresh(context.read<AppState>().repo));
+        unawaited(context.read<AppState>().pushSkyWidget());
       });
 
       final app = context.read<AppState>();
@@ -187,6 +188,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // repository read) and it is what stops a week-old readiness sitting on
       // a lock screen looking current.
       unawaited(WidgetService.refresh(app.repo));
+      unawaited(app.pushSkyWidget());
       if (app.isPaired) app.openSession();
       app.startScaleWatcher();
     } else if (state == AppLifecycleState.hidden ||

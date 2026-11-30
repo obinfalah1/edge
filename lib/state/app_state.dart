@@ -478,6 +478,24 @@ class AppState extends ChangeNotifier {
   /// forecaster abstains (too few or too short a discharge run, charging) —
   /// never a guess. Refreshed at most every 30 minutes off the device state.
   double? get batteryDaysLeft => _batteryDaysLeft;
+  DateTime? _widgetSkyAt;
+
+  /// Publish what the sky widget shows (see [WidgetService.pushSky]).
+  Future<void> pushSkyWidget() {
+    final fajrAt = fajrAlarmNext;
+    final armed = alarmEpoch;
+    final onBand = fajrAt != null &&
+        armed != null &&
+        (armed - fajrAt.millisecondsSinceEpoch ~/ 1000).abs() < 60 &&
+        alarmConfirmed;
+    return WidgetService.pushSky(
+      fajrNext: fajrAt,
+      fajrEnabled: fajrAlarm.enabled,
+      onBand: onBand,
+      offsetMinutes: fajrAlarm.offsetMinutes,
+      batteryDays: batteryDaysLeft,
+    );
+  }
   double? _batteryDaysLeft;
   DateTime? _batteryDaysAt;
 
@@ -5234,6 +5252,12 @@ class AppState extends ChangeNotifier {
           s.strapName,
         ),
       );
+    }
+    // The sky widget rides the same heartbeat: its prayer times, the armed
+    // Fajr alarm and the battery days, at most every 15 minutes.
+    if (_widgetSkyAt == null || now.difference(_widgetSkyAt!) > const Duration(minutes: 15)) {
+      _widgetSkyAt = now;
+      unawaited(pushSkyWidget());
     }
     if (_prevConn != 'disconnected' && s.connection == 'disconnected') {
       // Live stream ended → bank this bout's step window into `live_coverage`
