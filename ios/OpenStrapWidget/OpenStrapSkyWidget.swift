@@ -288,18 +288,23 @@ struct SkyArc: View {
   var bodySize: CGFloat = 22
   /// How much sea shows under the horizon.
   var sea: CGFloat = 2
+  /// How far the sea runs past the arc's sides (to the widget's edges when
+  /// the arc spans it; none when it sits in a corner).
+  var bleed: CGFloat = 40
   var body: some View {
     GeometryReader { geo in
       let w = geo.size.width, h = geo.size.height
       let horizon = h - sea
-      let r = min(w / 2 - 4, horizon - bodySize / 2)
+      // The ends of the arc sit a body and its glow in from the sides, so
+      // the sun or moon is never cut at the edge (owner, on device).
+      let r = min(w / 2 - bodySize * 0.9, horizon - bodySize * 0.9)
       let point: (Double) -> CGPoint = { f in
         let a = Double.pi * f
         return CGPoint(x: w / 2 - r * cos(a), y: horizon - r * sin(a))
       }
       ZStack {
-        SkySea(sky: sky, glintX: point(sky.progress).x + 20)
-          .frame(width: w + 40, height: 400).position(x: w / 2, y: horizon + 200)
+        SkySea(sky: sky, glintX: point(sky.progress).x + bleed / 2)
+          .frame(width: w + bleed, height: 400).position(x: w / 2, y: horizon + 200)
         Rectangle().fill(sky.ink.opacity(0.25)).frame(width: w, height: 0.7).position(x: w / 2, y: horizon)
         ForEach(0..<41, id: \.self) { i in
           let f = Double(i) / 40
@@ -391,8 +396,10 @@ struct SkyRail: View {
   let now: Date
   var compact = false
   var words = SkyWords(ar: false)
+  /// The day the row shows: the next prayer's (after Isha, tomorrow's).
+  var day: Date? = nil
   var body: some View {
-    let today = times.filter { !$0.sunrise && Calendar.current.isDate($0.at, inSameDayAs: now) }
+    let today = times.filter { !$0.sunrise && Calendar.current.isDate($0.at, inSameDayAs: day ?? now) }
     HStack(spacing: 0) {
       ForEach(Array(today.enumerated()), id: \.offset) { _, t in
         let lit = t.name == next
@@ -498,8 +505,8 @@ struct SkyWidgetFace: View {
 
   /// The sun or moon on its arc, drawn left to right whatever the language
   /// (east is on the left of the arc either way).
-  private func arc(_ sky: SkyState, _ size: CGFloat, sea: CGFloat = 2) -> some View {
-    SkyArc(sky: sky, bodySize: size, sea: sea).environment(\.layoutDirection, .leftToRight)
+  private func arc(_ sky: SkyState, _ size: CGFloat, sea: CGFloat = 2, bleed: CGFloat = 40) -> some View {
+    SkyArc(sky: sky, bodySize: size, sea: sea, bleed: bleed).environment(\.layoutDirection, .leftToRight)
   }
 
   @ViewBuilder private var face: some View {
@@ -532,10 +539,12 @@ struct SkyWidgetFace: View {
             }
           } else { noTimes(sky) }
           Spacer(minLength: 4)
-          arc(sky, 22).frame(width: 140, height: 76).clipped()
+          arc(sky, 22, bleed: 0).frame(width: 140, height: 76)
+            // Only the sea is cut, at the bottom; the glow may spill up and out.
+            .mask(Rectangle().padding(.horizontal, -40).padding(.top, -40))
         }
         Spacer(minLength: 0)
-        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, compact: true, words: words)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, compact: true, words: words, day: next?.at)
       }
       .padding(14)
     case .large:
@@ -546,7 +555,7 @@ struct SkyWidgetFace: View {
           HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 36, words: words) } }
         }
         arc(sky, 26).frame(maxHeight: .infinity)
-        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, words: words)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, words: words, day: next?.at)
         if data.linked { SkyFajrRow(data: data, sky: sky, now: now) }
         if !data.note.isEmpty {
           Text(data.note).font(SkyLook.ui(9)).foregroundStyle(sky.ink.opacity(0.45)).lineLimit(2)
