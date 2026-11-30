@@ -3568,7 +3568,9 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
           child: SizedBox(
             width: double.infinity,
             height: 162 + (SleepDetail.debugSkyScale - 1) * 110,
-            child: Stack(alignment: Alignment.center, children: [
+            // No clip: the glow must spill past the box, or its top edge
+            // shows as a straight line above the sun (owner, on device).
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               Positioned.fill(
                 child: RepaintBoundary(
                   child: CustomPaint(
@@ -3640,35 +3642,19 @@ class _BreathPainter extends CustomPainter implements GuideDecoration {
     final sun = Offset(c.dx, sunY);
     final core = Color.lerp(O.sunCore, O.sunLowMid, warm)!;
     final halo = Color.lerp(O.sunHalo, O.sunsetRed, warm)!;
-    // Only a sun on the horizon (dawn, sunset) is cut by it, and with no
-    // drawn line (owner: the line read as a stray stroke); higher up its glow
-    // spreads all round.
-    final low = sky.phase == SkyPhase.dawn || sky.phase == SkyPhase.sunset;
-    // A low sun sinks softly: everything below the horizon fades out over
-    // a short band instead of being cut along a line.
-    final area = Offset.zero & size;
-    if (low) {
-      canvas.saveLayer(area, Paint());
-    } else {
-      canvas.save();
-    }
+    // The sun stands on a thin horizon and is cut by it, as before (owner:
+    // the bottom line was right).
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(-size.width, -size.height, size.width * 2, horizon));
     final k = SleepDetail.debugSkyScale;
     glow(sun, (112 + 18 * b) * k, halo, .30 + .18 * b);
     glow(sun, (60 + 8 * b) * k, core, .55 + .2 * b);
     canvas.drawCircle(sun, 34 * k, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 34 * k)));
-    if (low) {
-      final fade = Rect.fromLTRB(0, horizon - 14, size.width, size.height);
-      canvas.drawRect(
-          fade,
-          Paint()
-            ..blendMode = BlendMode.dstOut
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment(0, -1 + 2 * 28 / fade.height),
-              colors: const [O.clear, O.ink0],
-            ).createShader(fade));
-    }
     canvas.restore();
+    // The horizon line, brighter right under the sun.
+    canvas.drawLine(Offset(size.width * .12, horizon), Offset(size.width * .88, horizon),
+        Paint()..shader = LinearGradient(colors: [ink.withValues(alpha: 0), ink.withValues(alpha: .28), ink.withValues(alpha: 0)])
+            .createShader(Rect.fromLTWH(0, horizon - 1, size.width, 2))..strokeWidth = 1);
   }
 
   @override
