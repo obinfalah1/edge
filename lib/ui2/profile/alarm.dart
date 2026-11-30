@@ -254,9 +254,9 @@ class AlarmScreen extends StatelessWidget {
       prayer: app.prayerBuzz,
       prayerNext: app.prayerBuzzNext,
       prayerToday: app.prayerTimesToday,
-      onSetPrayer: ({toggle, offsetMinutes, buzzCount}) async {
+      onSetPrayer: ({master, toggle, offsetMinutes, buzzCount}) async {
         final onBandNow = await app.setPrayerBuzz(
-            toggle: toggle, offsetMinutes: offsetMinutes, buzzCount: buzzCount);
+            master: master, toggle: toggle, offsetMinutes: offsetMinutes, buzzCount: buzzCount);
         if (!onBandNow) throw Exception(notOnBand);
       },
     );
@@ -321,6 +321,7 @@ class AlarmScreenView extends StatelessWidget {
   final ({DateTime at, Prayer prayer})? prayerNext;
   final Map<Prayer, DateTime> prayerToday;
   final Future<void> Function({
+    bool? master,
     Prayer? toggle,
     int? offsetMinutes,
     int? buzzCount,
@@ -611,12 +612,29 @@ class AlarmScreenView extends StatelessWidget {
     final ar = Localizations.localeOf(c).languageCode == 'ar';
     String t(String en, String arabic) => ar ? arabic : en;
     final next = prayerNext;
-    Future<void> set({Prayer? toggle, int? off, int? n}) async {
+    Future<void> set({bool? master, Prayer? toggle, int? off, int? n}) async {
       if (onSetPrayer == null) return;
-      await onSetPrayer!(toggle: toggle, offsetMinutes: off, buzzCount: n);
+      await onSetPrayer!(master: master, toggle: toggle, offsetMinutes: off, buzzCount: n);
     }
 
     return settingsGroup(c, t('Prayer buzzes', 'تنبيهات الصلاة'), [
+      // The whole feature: off, the band only ever holds Fajr and the weekly
+      // alarm, exactly as the Fajr-only app.
+      SetRow(LucideIcons.bellRing, C.green, 'Prayer buzzes',
+          sub: s.master
+              ? 'A short buzz at Dhuhr, Asr and Maghrib. Fajr stays on the band all night.'
+              : 'Off: only Fajr and your weekly alarm use the band.',
+          chevron: false,
+          trailing: Switch.adaptive(
+            value: s.master,
+            onChanged: onSetPrayer == null
+                ? null
+                : (on) => _run(c, () => set(master: on), on ? 'Prayer buzzes on' : 'Prayer buzzes off'),
+          ),
+          onTap: onSetPrayer == null
+              ? null
+              : () => _run(c, () => set(master: !s.master), s.master ? 'Prayer buzzes off' : 'Prayer buzzes on')),
+      if (s.master)
       for (final pr in Prayer.onBand)
         SetRow(
           switch (pr) {

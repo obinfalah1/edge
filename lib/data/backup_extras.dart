@@ -133,6 +133,7 @@ const Map<String, String> kPrefTypes = {
   'prayer_buzz_on_isha': 'bool',
   'prayer_buzz_offset_min': 'int',
   'prayer_buzz_count': 'int',
+  'prayer_buzz_master': 'bool',
   'activity.nap_auto_log_since_sec': 'int',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',

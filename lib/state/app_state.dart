@@ -5869,6 +5869,7 @@ class AppState extends ChangeNotifier {
   /// one on fetches the times (asking for location the first time). Returns
   /// false when the band does not hold the result yet.
   Future<bool> setPrayerBuzz({
+    bool? master,
     Prayer? toggle,
     int? offsetMinutes,
     int? buzzCount,
@@ -5879,7 +5880,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final was = _prayer;
     var next = toggle == null ? was : was.toggle(toggle);
-    next = next.copyWith(offsetMinutes: offsetMinutes, buzzCount: buzzCount);
+    next = next.copyWith(master: master, offsetMinutes: offsetMinutes, buzzCount: buzzCount);
     await next.save(prefs);
     if (next.anyOn &&
         (!was.anyOn || PrayerTimes.needsRefresh(prefs, DateTime.now()))) {

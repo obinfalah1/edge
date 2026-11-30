@@ -50,6 +50,9 @@ enum Prayer {
 
 const String _kOffset = 'prayer_buzz_offset_min';
 const String _kCount = 'prayer_buzz_count';
+/// The one switch for the whole feature: off, the band's alarm is exactly
+/// the Fajr-only app's (Fajr + the weekly alarm).
+const String _kMaster = 'prayer_buzz_master';
 const String _kCache = 'prayer_buzz_cache_v1';
 const String _kFetchedAt = 'prayer_buzz_fetched_at_ms';
 
@@ -61,12 +64,15 @@ const List<String> kPrayerBuzzPrefKeys = [
   'prayer_buzz_on_isha',
   _kOffset,
   _kCount,
+  _kMaster,
 ];
 
 /// Cache keys: device-local, re-fetched, never backed up.
 const List<String> kPrayerBuzzCacheKeys = [_kCache, _kFetchedAt];
 
 class PrayerBuzzSettings {
+  /// Prayer buzzes on at all (owner: one app, a switch for Fajr-only).
+  final bool master;
   final Set<Prayer> enabled;
 
   /// Minutes after the adhan the band buzzes (0..60).
@@ -76,6 +82,7 @@ class PrayerBuzzSettings {
   final int buzzCount;
 
   const PrayerBuzzSettings({
+    this.master = true,
     this.enabled = const {},
     this.offsetMinutes = 0,
     this.buzzCount = 2,
@@ -84,15 +91,17 @@ class PrayerBuzzSettings {
   static const int maxOffset = 60;
   static const int maxCount = 20;
 
-  bool get anyOn => enabled.isNotEmpty;
+  bool get anyOn => master && enabled.isNotEmpty;
   bool isOn(Prayer p) => enabled.contains(p);
 
   PrayerBuzzSettings copyWith({
+    bool? master,
     Set<Prayer>? enabled,
     int? offsetMinutes,
     int? buzzCount,
   }) =>
       PrayerBuzzSettings(
+        master: master ?? this.master,
         enabled: enabled ?? this.enabled,
         offsetMinutes:
             (offsetMinutes ?? this.offsetMinutes).clamp(0, maxOffset),
@@ -104,6 +113,7 @@ class PrayerBuzzSettings {
 
   static PrayerBuzzSettings load(SharedPreferences prefs) =>
       const PrayerBuzzSettings().copyWith(
+        master: prefs.getBool(_kMaster) ?? true,
         enabled: {
           for (final p in Prayer.values)
             // On by default (owner, 2026-11-30): a short buzz at every
@@ -120,11 +130,13 @@ class PrayerBuzzSettings {
     }
     await prefs.setInt(_kOffset, offsetMinutes);
     await prefs.setInt(_kCount, buzzCount);
+    await prefs.setBool(_kMaster, master);
   }
 
   @override
   bool operator ==(Object other) =>
       other is PrayerBuzzSettings &&
+      other.master == master &&
       other.enabled.length == enabled.length &&
       other.enabled.containsAll(enabled) &&
       other.offsetMinutes == offsetMinutes &&
@@ -132,7 +144,7 @@ class PrayerBuzzSettings {
 
   @override
   int get hashCode => Object.hash(
-      Object.hashAllUnordered(enabled), offsetMinutes, buzzCount);
+      master, Object.hashAllUnordered(enabled), offsetMinutes, buzzCount);
 }
 
 /// Cached prayer instants: `yyyy-MM-dd` → prayer name → unix seconds.

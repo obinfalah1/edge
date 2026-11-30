@@ -26,6 +26,7 @@ const _mustTravel = {
   'fajr_alarm_pause_steps', 'fajr_alarm_long_buzz',
   'prayer_buzz_on_dhuhr', 'prayer_buzz_on_asr', 'prayer_buzz_on_maghrib',
   'prayer_buzz_on_isha', 'prayer_buzz_offset_min', 'prayer_buzz_count',
+  'prayer_buzz_master',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
   'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',

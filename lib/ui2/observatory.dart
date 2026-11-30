@@ -160,7 +160,7 @@ class GlowRing extends StatelessWidget {
   Widget build(BuildContext c) => SizedBox.square(
         dimension: size,
         child: CustomPaint(
-          painter: _GlowRingPainter(value.clamp(0, 1).toDouble(), color, thick, P.of(c).dark ? O.star : P.of(c).ink),
+          painter: _GlowRingPainter(value.clamp(0, 1).toDouble(), color, thick, P.of(c).dark ? O.star : P.of(c).ink, P.of(c).dark),
           child: Center(child: child),
         ),
       );
@@ -169,14 +169,15 @@ class GlowRing extends StatelessWidget {
 class _GlowRingPainter extends CustomPainter {
   final double v, thick;
   final Color c, trackInk;
-  _GlowRingPainter(this.v, this.c, this.thick, this.trackInk);
+  final bool dark;
+  _GlowRingPainter(this.v, this.c, this.thick, this.trackInk, this.dark);
   @override
   void paint(Canvas canvas, Size s) {
     // [thick] is a share of the radius, as in FigCraft (inner radius 1 − thick).
     final w = s.width / 2 * thick;
     final rect = (Offset.zero & s).deflate(w / 2);
     canvas.drawArc(rect, 0, math.pi * 2, false,
-        Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = trackInk.withValues(alpha: .10));
+        Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = trackInk.withValues(alpha: dark ? .10 : .16));
     if (v <= 0) return;
     final sweep = math.pi * 2 * v;
     canvas.drawArc(rect, -math.pi / 2, sweep, false,

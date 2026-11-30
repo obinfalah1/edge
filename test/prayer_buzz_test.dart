@@ -150,4 +150,18 @@ void main() {
     );
     expect(r.disabled, isTrue);
   });
+
+  test('with the master switch off the band is the Fajr-only app', () async {
+    SharedPreferences.setMockInitialValues({
+      'prayer_buzz_cache_v1': jsonEncode(cache),
+      'prayer_buzz_master': false,
+    });
+    final p = await SharedPreferences.getInstance();
+    final dhuhr = cache['2026-11-20']!['dhuhr']!;
+    expect(PrayerBuzzSettings.load(p).anyOn, isFalse);
+    expect(loadPrayerBuzzPlan(p, dubai(10, 0)).next, isNull);
+    expect(isPrayerBuzzEpoch(p, dhuhr), isFalse);
+    await p.setBool('prayer_buzz_master', true);
+    expect(loadPrayerBuzzPlan(p, dubai(10, 0)).next, isNotNull);
+  });
 }

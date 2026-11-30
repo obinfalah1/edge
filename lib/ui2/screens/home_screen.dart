@@ -28,6 +28,7 @@ import '../../l10n/date_text.dart';
 // only three of them and they are read together.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui show TextDirection, ImageFilter;
 
 import 'package:clock/clock.dart' as pc;
@@ -1558,42 +1559,30 @@ class _Dial extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final CustomPainter painter = r.calibrating
-        ? DashedRing(r.frac ?? 0, r.arc(p), p.track, stroke: stroke, segments: r.need ?? 24)
-        : _stageArcs(r, p) != null
-            ? StageRing(_stageArcs(r, p)!, p.track, stroke: stroke, t: animate(c, 1), background: p.card)
-            : Ring(r.frac ?? 0, r.arc(p), p.track,
-                stroke: stroke, t: animate(c, 1), solid: r.measured, background: p.card);
-    return Stack(alignment: Alignment.center, children: [
-      // Observatory: a measured ring glows in its own colour.
-      if (p.dark && r.measured && !r.calibrating)
-        Positioned.fill(
-          child: ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-            child: Opacity(opacity: .6, child: CustomPaint(size: Size.infinite, painter: painter)),
-          ),
+    // Calibrating keeps its dashes: one per night the baseline still needs.
+    if (r.calibrating) {
+      return Stack(alignment: Alignment.center, children: [
+        CustomPaint(
+          size: Size.infinite,
+          painter: DashedRing(r.frac ?? 0, r.arc(p), p.track, stroke: stroke, segments: r.need ?? 24),
         ),
-      CustomPaint(
-        size: Size.infinite,
-        // Calibrating draws as discrete dashes filling in night by night;
-        // a finished (or absent-but-not-calibrating) ring draws the
-        // continuous arc, solid only once it is an actual measurement.
-        painter: r.calibrating
-            // One dash per night the baseline needs, not a fixed count —
-            // "6 of 14" draws as 14 divisions with 6 filled.
-            ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
-                stroke: stroke, segments: r.need ?? 24)
-            : _stageArcs(r, p) != null
-            ? StageRing(_stageArcs(r, p)!, p.track,
-                stroke: stroke, t: animate(c, 1), background: p.card)
-            : Ring(r.frac ?? 0, r.arc(p), p.track,
-                stroke: stroke,
-                t: animate(c, 1),
-                solid: r.measured,
-                background: p.card),
-      ),
-      Icon(r.icon, size: icon, color: r.ink(p)),
-    ]);
+        Icon(r.icon, size: icon, color: r.ink(p)),
+      ]);
+    }
+    // Every other ring is the FigCraft glowing ring, the same one Today and
+    // Sleep use (owner, 2026-11-30: all circles alike).
+    return LayoutBuilder(builder: (c, box) {
+      final d = math.min(box.maxWidth, box.maxHeight);
+      return Center(
+        child: GlowRing(
+          value: r.measured ? (r.frac ?? 0) : 0,
+          color: r.arc(p),
+          size: d,
+          thick: (stroke * 2 / d).clamp(.06, .2),
+          child: Icon(r.icon, size: icon, color: r.ink(p)),
+        ),
+      );
+    });
   }
 }
 
@@ -2501,9 +2490,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                     fraction: d?.strain.value == null ? null : d!.strain.value! / 21,
                     color: C.purple, onTap: () => go(c, const DayStrainDetail())),
                 (label: 'Sleep', value: hmShort(d?.sleepMin), icon: LucideIcons.moon,
-                    fraction: d?.sleepMin.value == null || d?.sleepNeedMin.value == null
+                    // Against the night's need, or 8 h until it is known (as
+                    // Your day does): a ring never sits empty beside a value.
+                    fraction: d?.sleepMin.value == null
                         ? null
-                        : d!.sleepMin.value! / d.sleepNeedMin.value!,
+                        : d!.sleepMin.value! / (d.sleepNeedMin.value ?? 480),
                     color: C.blue, onTap: () => go(c, const SleepDetail())),
               ]),
             ])),
