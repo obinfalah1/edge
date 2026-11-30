@@ -1077,7 +1077,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           Text('You slept', style: FO.heroTitle.copyWith(color: p.ink2)),
           if (mins != null)
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Expanded(child: FittedBox(
+            // The number takes only its own width, so the heart rate sits
+            // just beside it rather than out at the edge (owner).
+            Flexible(child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Row(
@@ -1095,8 +1097,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               ),
             )),
             // The night's average heart rate: one small figure, no chart.
-            if (avg != null)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (avg != null) ...[
+              const SizedBox(width: S.x6),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(LucideIcons.heart, size: 14, color: p.on(C.red)),
                   const SizedBox(width: 4),
@@ -1105,6 +1108,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 ]),
                 Text('AVG HEART RATE', style: FO.micro.copyWith(color: p.ink2)),
               ]),
+            ],
           ]),
           if (debt != null) Text(debt, style: F.body.copyWith(color: p.ink2)),
         ]),
