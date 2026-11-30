@@ -3480,3 +3480,74 @@ class _SwipeDrift extends InheritedWidget {
   @override
   bool updateShouldNotify(_SwipeDrift o) => o.drift != drift;
 }
+
+/// A text whose numbers roll to their new values when it changes (owner,
+/// 2026-11-30: numbers change with an animation, as on Sleep). "6h 42m" to
+/// "7h 05m" counts both parts; text whose words change, or a first showing,
+/// just appears. Each number keeps its decimals and zero padding.
+class RollingText extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  const RollingText(this.text, {super.key, this.style, this.textAlign});
+
+  @override
+  State<RollingText> createState() => _RollingTextState();
+}
+
+class _RollingTextState extends State<RollingText> with SingleTickerProviderStateMixin {
+  static final _num = RegExp(r'\d+(?:\.\d+)?');
+  late final AnimationController _a = AnimationController(vsync: this, value: 1);
+  String? _from;
+
+  @override
+  void didUpdateWidget(RollingText old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text &&
+        old.text.replaceAll(_num, '#') == widget.text.replaceAll(_num, '#')) {
+      _from = _shown(old.text);
+      _a
+        ..duration = motion(context, Motion.count)
+        ..forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  // What is on screen now, mid-roll included, so a quick second change rolls
+  // on from there.
+  String _shown(String target) {
+    final from = _from;
+    if (from == null || _a.value >= 1) return target;
+    return _mix(from, target, Curves.easeOutCubic.transform(_a.value));
+  }
+
+  static String _mix(String from, String to, double t) {
+    final a = _num.allMatches(from).map((m) => m.group(0)!).toList();
+    var i = 0;
+    return to.replaceAllMapped(_num, (m) {
+      final s = m.group(0)!;
+      final b = double.parse(s);
+      final o = i < a.length ? double.parse(a[i]) : b;
+      i++;
+      final v = o + (b - o) * t;
+      final dot = s.indexOf('.');
+      if (dot >= 0) return v.toStringAsFixed(s.length - dot - 1);
+      return v.round().toString().padLeft(s.startsWith('0') ? s.length : 0, '0');
+    });
+  }
+
+  @override
+  Widget build(BuildContext c) => AnimatedBuilder(
+        animation: _a,
+        builder: (c, _) => Text(
+          _from == null || _a.value >= 1 ? widget.text : _mix(_from!, widget.text, Curves.easeOutCubic.transform(_a.value)),
+          style: widget.style,
+          textAlign: widget.textAlign,
+        ),
+      );
+}

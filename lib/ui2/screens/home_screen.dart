@@ -1694,7 +1694,7 @@ class _RingText extends StatelessWidget {
         const SizedBox(height: S.x1),
         // Absent reads as words, never as a dash and never as a zero, so it
         // takes the sentence weight rather than the numeral one.
-        Text(
+        RollingText(
           presentationText(AppLocalizations.of(c), r.value),
           style: r.measured
               ? FO.ringValue.copyWith(color: r.provisional ? p.ink3 : p.ink)
@@ -2248,7 +2248,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       }
     } catch (_) {
       if (stillNewest(#home, t)) {
-        setState(() => (_loading = false, _failed = true));
+        setState(() => (_d = null, _loading = false, _failed = true));
       }
     }
   }
@@ -2262,7 +2262,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // day's stepper for the whole load with no spinner, and for good if the
       // load threw: the rings, tiles and greeting date were still the old
       // day's, and the failure card only renders when there is no day.
-      _d = null;
+      // In the Your day sheet the day on screen stays while the next loads,
+      // so a swipe glides from one to the other (a failed read still drops
+      // it: see _load).
+      if (widget.sheet == null) _d = null;
       _loading = true;
       _failed = false;
     });
@@ -2540,6 +2543,23 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         .whenComplete(() => _yourDayOpen = false);
   }
 
+  /// Your day's sideways swipe: the same one, and the same glide, as Sleep.
+  Widget _yourDaySwipe(BuildContext c, Widget page) {
+    final days = _days;
+    final i = days.indexOf(_day ?? _d?.dayId ?? '');
+    final older = i < 0 ? null : (i + 1 < days.length ? days[i + 1] : null);
+    final newer = i > 0 ? days[i - 1] : null;
+    final l = AppLocalizations.of(c);
+    return SwipeSides(
+      key: const ValueKey('your-day-days'),
+      onEarlier: older == null ? null : () => _goDay(older),
+      onLater: newer == null ? null : () => _goDay(newer),
+      earlierLabel: l?.metricDetailPreviousDay ?? 'Previous day',
+      laterLabel: l?.metricDetailNextDay ?? 'Next day',
+      child: page,
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     if (!widget.details) return _sukunToday(c);
@@ -2555,7 +2575,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 style: F.cap.copyWith(color: p.ink3)),
           ]),
         ),
-        Expanded(child: PrimaryScrollController(controller: ctl, child: _detailsBody(c))),
+        Expanded(child: _yourDaySwipe(c, PrimaryScrollController(controller: ctl, child: _detailsBody(c)))),
       ]);
     }
     return ObsScaffold(accent: C.green, accent2: C.blue,
@@ -2743,7 +2763,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       if (bare) ...[
         const DetectedActivitiesCard(),
       ],
-      ...dayNavRow(_day ?? d.dayId, _days, _goDay),
+      // The sheet steps days with a sideways swipe and names the day at its
+      // top, as Sleep does (owner: no date card).
+      if (widget.sheet == null) ...dayNavRow(_day ?? d.dayId, _days, _goDay),
       // Stepped back through the record: one tap home.
       if (!isToday)
         Align(

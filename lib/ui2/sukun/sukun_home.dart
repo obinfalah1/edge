@@ -108,16 +108,7 @@ class _SkyPainter extends CustomPainter implements GuideDecoration {
     // Stars only at night: a dark-mode morning is dark too, but not starry.
     final starAlpha = sky.isNight ? (1 - sky.daylight * 2.2).clamp(0.0, 1.0) : 0.0;
     if (starAlpha > 0) {
-      final rnd = math.Random(7);
-      final paint = Paint();
-      for (var i = 0; i < 140; i++) {
-        final x = rnd.nextDouble() * size.width;
-        final y = rnd.nextDouble() * size.height * 0.85;
-        final s = 0.4 + rnd.nextDouble() * 1.1;
-        final a = (0.25 + rnd.nextDouble() * 0.6) * starAlpha;
-        paint.color = SkyModel.lightInk.withValues(alpha: a);
-        canvas.drawCircle(Offset(x, y), s, paint);
-      }
+      paintStars(canvas, size, starAlpha, seed: 7, count: 190, bottom: size.height * 0.85);
     }
     // The bottom of the page (behind the tab bar) is the same sea the arc lays
     // from its horizon down.
@@ -456,7 +447,26 @@ class SukunSkyArc extends StatelessWidget {
                   top: pos.dy - bodySize * 2,
                   width: bodySize * 4,
                   height: bodySize * 4,
-                  child: Center(child: Opacity(opacity: 1 - .65 * veil.clamp(0.0, 1.0), child: body)),
+                  // Cloud dims the sun with opacity (it is all glow), but the
+                  // moon is solid: fading it let the stars show through it
+                  // (owner, on device). Its cloud is a sky-coloured veil
+                  // laid over the disc instead.
+                  child: Center(
+                    child: sky.isNight
+                        ? Stack(alignment: Alignment.center, children: [
+                            body,
+                            if (veil > 0)
+                              Container(
+                                width: bodySize,
+                                height: bodySize,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: sky.colors.middle.withValues(alpha: .65 * veil.clamp(0.0, 1.0)),
+                                ),
+                              ),
+                          ])
+                        : Opacity(opacity: 1 - .65 * veil.clamp(0.0, 1.0), child: body),
+                  ),
                 ),
               ]),
             ),
@@ -1492,5 +1502,45 @@ class _SukunWeatherState extends State<SukunWeather> {
         ]),
       ),
     );
+  }
+}
+
+
+/// A real-looking night sky (owner, 2026-11-30): mostly faint stars and a
+/// few bright ones (brightness falls off as in the real sky), each with its
+/// own temperature (blue-white, white, warm, now and then orange), the
+/// brightest with a soft glow, all fading toward the horizon where the air
+/// is thickest. Fixed positions per [seed].
+void paintStars(Canvas canvas, Size size, double alpha,
+    {int seed = 7, int count = 190, double? bottom}) {
+  if (alpha <= 0) return;
+  final rnd = math.Random(seed);
+  final low = bottom ?? size.height;
+  final core = Paint();
+  final glow = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.6);
+  for (var i = 0; i < count; i++) {
+    final x = rnd.nextDouble() * size.width;
+    final y = rnd.nextDouble() * low;
+    // Magnitude: u^3 puts most stars at the faint end.
+    final u = rnd.nextDouble();
+    final m = u * u * u; // 0 faint .. 1 bright
+    final t = rnd.nextDouble();
+    final col = t < .22
+        ? O.starBlue
+        : t < .74
+            ? O.star
+            : t < .93
+                ? O.starWarm
+                : O.starOrange;
+    // Thicker air near the horizon dims them.
+    final air = (1 - math.pow(y / low, 3) * .75).toDouble();
+    final a = ((.22 + .78 * m) * air * alpha).clamp(0.0, 1.0);
+    final r = .45 + 1.25 * m;
+    if (m > .45) {
+      glow.color = col.withValues(alpha: a * .55);
+      canvas.drawCircle(Offset(x, y), r * 2.6, glow);
+    }
+    core.color = col.withValues(alpha: a);
+    canvas.drawCircle(Offset(x, y), r, core);
   }
 }

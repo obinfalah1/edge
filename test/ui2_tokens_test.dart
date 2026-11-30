@@ -191,7 +191,7 @@ void main() {
 /// name here is deliberate: a new widget that is neither in the gallery nor on
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
-const _notComponents = {'SwipeUp', 'SwipeSides', 'SukunRain', 'SukunWeather', 
+const _notComponents = {'SwipeUp', 'SwipeSides', 'RollingText', 'SukunRain', 'SukunWeather', 
   // A Scaffold whose body sits on an aurora: a page frame, not a piece.
   'ObsScaffold',
   // Ghost run: live panel and summary cards read old routes through a loader

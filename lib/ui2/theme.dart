@@ -610,6 +610,10 @@ class O {
   static const onGold = Color(0xFF1A1408);
   static const onEmber = Color(0xFF1A0E05);
   static const star = Color(0xFFFFFFFF);
+  // Real star colours, by their temperature (owner: stars like real ones).
+  static const starBlue = Color(0xFFCFDBFF);
+  static const starWarm = Color(0xFFFFF1DC);
+  static const starOrange = Color(0xFFFFD3A6);
   static const starGlow = Color(0xFFBFD4FF);
   static const clear = Color(0x00000000);
   static const lightGlassFill = Color(0x9EFFFFFF);

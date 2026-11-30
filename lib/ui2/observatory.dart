@@ -13,7 +13,7 @@ import '../sky/sky_clock.dart';
 import '../sky/sky_model.dart';
 import '../weather/weather.dart';
 import 'grammar.dart';
-import 'sukun/sukun_home.dart' show SukunSkyBackdrop;
+import 'sukun/sukun_home.dart' show SukunSkyBackdrop, paintStars;
 import 'theme.dart';
 
 /// The page sky: the same sky as Today, following the time of day (bright
@@ -102,15 +102,7 @@ class _AuroraPainter extends CustomPainter implements GuideDecoration {
     blob(Offset(size.width * .36, top * -.02), size.width * .78, top * .52, a, alpha);
     if (a2 != null) blob(Offset(size.width * .92, top * .08), size.width * .46, top * .36, a2!, alpha * .7);
     if (!dark || !sky) return;
-    final rnd = math.Random(seed);
-    final pt = Paint();
-    for (var i = 0; i < 60; i++) {
-      final x = rnd.nextDouble() * size.width;
-      final y = rnd.nextDouble() * math.min(size.height, 900) * .9;
-      final s = [0.5, 0.5, 0.5, 0.75, 0.75, 1.0, 1.25][rnd.nextInt(7)];
-      pt.color = O.star.withValues(alpha: (.25 + rnd.nextDouble() * .6) * (1 - .6 * rnd.nextDouble()));
-      canvas.drawCircle(Offset(x, y), s, pt);
-    }
+    paintStars(canvas, size, 1, seed: seed, count: 110, bottom: math.min(size.height, 900) * .9);
   }
 
   @override
@@ -160,13 +152,24 @@ class GlowRing extends StatelessWidget {
   const GlowRing({super.key, required this.value, required this.color, this.size = 46, this.thick = .12, this.child});
 
   @override
-  Widget build(BuildContext c) => SizedBox.square(
-        dimension: size,
-        child: CustomPaint(
-          painter: _GlowRingPainter(value.clamp(0, 1).toDouble(), color, thick, P.of(c).dark ? O.star : P.of(c).ink, P.of(c).dark),
-          child: Center(child: child),
+  Widget build(BuildContext c) {
+    final v = value.clamp(0, 1).toDouble();
+    // A new value sweeps from the old one (a day swiped on Your day); the
+    // first showing draws at once.
+    return SizedBox.square(
+      dimension: size,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: v, end: v),
+        duration: motion(c, Motion.grow),
+        curve: Curves.easeOutCubic,
+        builder: (c, t, kid) => CustomPaint(
+          painter: _GlowRingPainter(t, color, thick, P.of(c).dark ? O.star : P.of(c).ink, P.of(c).dark),
+          child: kid,
         ),
-      );
+        child: Center(child: child),
+      ),
+    );
+  }
 }
 
 class _GlowRingPainter extends CustomPainter implements GuideRing {
