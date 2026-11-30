@@ -24,8 +24,6 @@
 // [taps]; AppState listens and navigates.
 
 import 'dart:ui' show Rect;
-import '../sky/sky_clock.dart' show SkyDays;
-import '../sky/sky_model.dart' show SkyModel;
 import 'sky_art.dart';
 import 'dart:async';
 
@@ -163,6 +161,8 @@ class NotificationService {
   /// upcoming prayer the user left switched on (prayer_notifications.dart).
   /// Five covers a full day; re-armed on every foreground pass and sync. Kept
   /// small for the iOS 64-pending cap shared with water and meds.
+  /// A test notification the user asked for from Settings.
+  static const int idTestNote = 2410;
   static const int idPrayerNoteBase = 2400;
   static const int maxPrayerNoteSlots = 5;
   static bool isPrayerNoteSlot(int id) =>
@@ -227,6 +227,7 @@ class NotificationService {
     idCheckIn,
     idAlarmNightCheck,
     idFajrAfterIsha,
+    idTestNote,
   };
 
   /// Whether [id] is one of the hydration slots. A band rather than a set
@@ -542,9 +543,7 @@ class NotificationService {
       String? art;
       Rect? thumb;
       if (e.osId == idLowBattery) {
-        final name = SkyModel.state(DateTime.now(), SkyDays.on(DateTime.now()), dark: false).isNight
-            ? 'battery_night'
-            : 'battery_day';
+        final name = SkyArt.sceneIsNight(DateTime.now()) ? 'battery_night' : 'battery_day';
         art = await SkyArt.copyFor(name, id);
         thumb = await SkyArt.thumbFor(name);
       }
@@ -705,6 +704,34 @@ class NotificationService {
       );
       return true;
     } catch (_) {
+      return false;
+    }
+  }
+
+  /// A test notification, in [delay] (time to lock the phone and see it as it
+  /// will really arrive). Asks for permission: the user just tapped for it.
+  Future<bool> sendTest({
+    required String title,
+    required String body,
+    String? attachment,
+    Rect? thumb,
+    Duration delay = const Duration(seconds: 5),
+  }) async {
+    try {
+      await init();
+      if (!await ensurePermission(allowPrompt: true)) return false;
+      await _plugin.zonedSchedule(
+        idTestNote,
+        title,
+        body,
+        tz.TZDateTime.now(tz.local).add(delay),
+        _details(NotifCategory.reminders, attachment: attachment, thumb: thumb),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[notify] test failed: $e');
       return false;
     }
   }

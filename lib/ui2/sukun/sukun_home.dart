@@ -1557,7 +1557,7 @@ void paintStars(Canvas canvas, Size size, double alpha,
 /// [keepClear] is where the words go: the body moves aside rather than sit
 /// on them. Returns where the body was drawn.
 Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
-    {required double horizonY, required double bodyR, ui.Image? moon, Rect? keepClear}) {
+    {required double horizonY, required double bodyR, ui.Image? moon, Rect? keepClear, bool drawBody = true}) {
   final sky = SkyModel.state(at, SkyDays.on(at), dark: false);
   // Where the sun or moon is on its arc at [at].
   final f = sky.arcProgress.clamp(0.0, 1.0);
@@ -1577,7 +1577,7 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
         ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, deep])
             .createShader(seaRect));
   // Its glint: broken streaks under the body, narrowing toward the shore.
-  if (body.dy < horizonY) {
+  if (drawBody && body.dy < horizonY) {
     final glint = sky.isNight ? SkyModel.lightInk : O.sunLowTop;
     // Many short broken flecks, wider and looser toward the shore, softly
     // blurred: water, not a ladder.
@@ -1596,6 +1596,7 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
           fleck);
     }
   }
+  if (!drawBody) return body;
   // The body, above the sea line only.
   canvas.save();
   canvas.clipRect(Rect.fromLTRB(0, 0, size.width, horizonY + 1));

@@ -1,5 +1,5 @@
 import '../../l10n/display_text.dart';
-import '../../notify/prayer_notifications.dart' show PrayerNote, PrayerNoteSettings;
+import '../../notify/prayer_notifications.dart' show PrayerNote, PrayerNoteSettings, TestNote, sendTestNotification;
 import '../sukun/sky_size.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
@@ -1339,6 +1339,10 @@ class NotificationSettingsView extends StatelessWidget {
                             chevron: false,
                             toggleRow: true,
                             onTap: () => PrayerNoteSettings.instance.set(pr, !PrayerNoteSettings.instance.isOn(pr))),
+                      // Try any of them now (owner: pick which to test).
+                      SetRow(LucideIcons.bellRing, C.champagneDeep, 'Send a test notification',
+                          sub: 'Pick one. It arrives in 5 seconds: lock your phone to see it as it will come',
+                          onTap: () => _pickTestNotification(c)),
                     ]),
                   ),
                   settingsGroup(
@@ -2311,4 +2315,39 @@ class _SettingsHero extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// The test button's choice: the five prayers and low battery.
+Future<void> _pickTestNotification(BuildContext c) async {
+  final messenger = ScaffoldMessenger.of(c);
+  final pick = await showModalBottomSheet<TestNote>(
+    context: c,
+    sheetAnimationStyle: sheetMotion(c),
+    backgroundColor: P.of(c).card,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl))),
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(S.x4, S.x5, S.x4, S.x3),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Which notification?', style: F.head.copyWith(color: P.of(s).ink)),
+          const SizedBox(height: S.x3),
+          for (final t in TestNote.values)
+            SetRow(
+                t == TestNote.lowBattery
+                    ? LucideIcons.batteryLow
+                    : (t == TestNote.fajr || t == TestNote.isha ? LucideIcons.moon : LucideIcons.sun),
+                t == TestNote.lowBattery ? C.red : C.champagneDeep,
+                t.label,
+                onTap: () => Navigator.of(s).pop(t)),
+        ]),
+      ),
+    ),
+  );
+  if (pick == null) return;
+  final ok = await sendTestNotification(pick);
+  messenger.showSnackBar(SnackBar(
+      content: Text(ok
+          ? '${pick.label} test on its way, in 5 seconds.'
+          : 'Notifications are off for this app in iPhone Settings.')));
 }

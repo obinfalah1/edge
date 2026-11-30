@@ -109,8 +109,8 @@ Future<void> refreshPrayerArt(SharedPreferences sp, {DateTime? now}) async {
   // The low-battery picture, by day and by night.
   final noon = DateTime(at.year, at.month, at.day, 12, 30);
   final night = DateTime(at.year, at.month, at.day, 21, 30);
-  await SkyArt.keep('battery_day', noon, 'Low battery', 'Charge your band soon', eyebrow: 'BAND');
-  await SkyArt.keep('battery_night', night, 'Low battery', 'Charge your band soon', eyebrow: 'BAND');
+  await SkyArt.keep('battery_day', noon, '', '', battery: true);
+  await SkyArt.keep('battery_night', night, '', '', battery: true);
   await sp.setInt('prayer_note_art_at_ms', at.millisecondsSinceEpoch);
 }
 
@@ -150,4 +150,52 @@ Future<void> schedulePrayerNotifications({bool drawArt = false, DateTime? now}) 
   } catch (e) {
     debugPrint('[prayer-notes] schedule failed: $e');
   }
+}
+
+
+/// What Settings' test button can send.
+enum TestNote {
+  fajr('Fajr', PrayerNote.fajr),
+  dhuhr('Dhuhr', PrayerNote.dhuhr),
+  asr('Asr', PrayerNote.asr),
+  maghrib('Maghrib', PrayerNote.maghrib),
+  isha('Isha', PrayerNote.isha),
+  lowBattery('Low battery', null);
+
+  final String label;
+  final PrayerNote? prayer;
+  const TestNote(this.label, this.prayer);
+}
+
+/// Send one test notification in a few seconds, with its picture drawn
+/// fresh. Returns whether it was armed.
+Future<bool> sendTestNotification(TestNote which, {DateTime? now}) async {
+  final sp = await SharedPreferences.getInstance();
+  final at = now ?? DateTime.now();
+  final svc = NotificationService.instance;
+  final p = which.prayer;
+  if (p == null) {
+    final night = SkyArt.sceneIsNight(at);
+    final name = night ? 'battery_night' : 'battery_day';
+    await SkyArt.keep(name, night ? DateTime(at.year, at.month, at.day, 21, 30) : DateTime(at.year, at.month, at.day, 12, 30), '', '',
+        battery: true);
+    return svc.sendTest(
+      title: 'Low battery',
+      body: 'Your band is at 15%. Charge it soon. (test)',
+      attachment: await SkyArt.copyFor(name, NotificationService.idTestNote),
+      thumb: await SkyArt.thumbFor(name),
+    );
+  }
+  // Today's time for that prayer, from the same cache the real ones use.
+  final s = _prayerDays(sp)[_key(at)]?[p.name];
+  final t = s == null ? at : DateTime.fromMillisecondsSinceEpoch(s * 1000);
+  final art = 'prayer_${p.name}';
+  await SkyArt.keep(art, p == PrayerNote.maghrib ? t.subtract(const Duration(minutes: 3)) : t, p.label, 'Time for prayer',
+      eyebrow: 'PRAYER');
+  return svc.sendTest(
+    title: p.label,
+    body: '${formatClock(t.hour, t.minute)} · time for prayer (test)',
+    attachment: await SkyArt.copyFor(art, NotificationService.idTestNote),
+    thumb: await SkyArt.thumbFor(art),
+  );
 }

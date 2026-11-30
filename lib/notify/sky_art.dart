@@ -18,6 +18,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import '../sky/sky_model.dart';
+import '../sky/sky_clock.dart' show SkyDays;
 import '../ui2/sukun/sukun_home.dart' show paintSkyScene, skySceneIsDark;
 
 class SkyArt {
@@ -36,6 +37,9 @@ class SkyArt {
     if (!d.existsSync()) d.createSync(recursive: true);
     return d;
   }
+
+  /// Whether [at] is night on the app's sky (picks the night picture).
+  static bool sceneIsNight(DateTime at) => SkyModel.state(at, SkyDays.on(at), dark: false).isNight;
 
   static ui.Image? _moon;
   static Future<ui.Image?> _moonImage(DateTime at) async {
@@ -113,9 +117,75 @@ class SkyArt {
     }
   }
 
+  static const _low = Color(0xFFFF5A4E);
+  static const _lowDeep = Color(0xFFE2362B);
+
+  /// Low battery: the sky at [at] with a battery drawn on it, nearly empty,
+  /// its last sliver red (owner: it should look like a low battery).
+  static Future<Uint8List?> drawBattery(DateTime at, {double level = .12}) async {
+    try {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
+      paintSkyScene(c, const Size(w, h), at, horizonY: h * .68, bodyR: 74, drawBody: false);
+      final dark = skySceneIsDark(at);
+      final gold = dark ? _gold : _goldDeep;
+      // The battery, on the right, above the sea.
+      const bw = 380.0, bh = 180.0;
+      const center = Offset(w * .72, h * .40);
+      final body = Rect.fromCenter(center: center, width: bw, height: bh);
+      final shell = RRect.fromRectAndRadius(body, const Radius.circular(40));
+      // A soft dark glass behind it so it reads on a bright sky too.
+      c.drawRRect(shell, Paint()..color = const Color(0x33000000));
+      c.drawRRect(
+          shell,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 12
+            ..color = gold);
+      // The terminal.
+      c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(body.right + 12, center.dy - 34, 22, 68), const Radius.circular(10)),
+          Paint()..color = gold);
+      // The charge left: a red sliver that glows.
+      final inner = body.deflate(26);
+      final fill = Rect.fromLTWH(inner.left, inner.top, inner.width * level.clamp(.06, 1.0), inner.height);
+      final fr = RRect.fromRectAndRadius(fill, const Radius.circular(18));
+      c.drawRRect(fr, Paint()
+        ..color = _low.withValues(alpha: .55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
+      c.drawRRect(
+          fr,
+          Paint()
+            ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_low, _lowDeep])
+                .createShader(fill));
+      // Its reflection on the sea, faint.
+      c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(center.dx, h * .68 + 40), width: bw * .8, height: 10),
+              const Radius.circular(6)),
+          Paint()
+            ..color = gold.withValues(alpha: .18)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      _text(c, 'BAND', const Offset(64, 58), 30, gold.withValues(alpha: .9), weight: FontWeight.w600, spacing: 6, shadow: dark);
+      _text(c, 'Low battery', const Offset(60, 98), 112, gold, shadow: dark);
+      _text(c, 'Charge your band soon', const Offset(64, 238), 48, gold.withValues(alpha: .92), shadow: dark);
+      // The thumbnail frames the battery.
+      const side = h * .62;
+      final left = (center.dx - side / 2 + 10).clamp(0.0, w - side);
+      final top = (center.dy - side / 2).clamp(0.0, h - side);
+      thumb = Rect.fromLTWH(left / w, top / h, side / w, side / h);
+      final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
+      final png = await img.toByteData(format: ui.ImageByteFormat.png);
+      return png?.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('[sky-art] battery failed: $e');
+      return null;
+    }
+  }
+
   /// Draw and keep the picture under [name]; returns its file.
-  static Future<File?> keep(String name, DateTime at, String title, String line, {String eyebrow = 'SUKUN'}) async {
-    final png = await draw(at, title, line, eyebrow: eyebrow);
+  static Future<File?> keep(String name, DateTime at, String title, String line,
+      {String eyebrow = 'SUKUN', bool battery = false}) async {
+    final png = battery ? await drawBattery(at) : await draw(at, title, line, eyebrow: eyebrow);
     if (png == null) return null;
     try {
       final d = await _dir();

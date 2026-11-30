@@ -19,11 +19,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// The icons compiled into the iOS asset catalog. The wire names are the
-/// `.appiconset` names — `null` is the primary icon, which is the colourful one.
+/// `.appiconset` names — `null` is the primary icon: Sukun's Orbit ring, gold
+/// for the morning above and sage for the night below (owner, 2026-11-30).
 enum AppIconChoice {
-  colourful(null, 'Colourful'),
-  blackAndWhite('AppIconBW', 'Black and white'),
-  sukun('AppIconSukun', 'Sukun');
+  sukun(null, 'Sukun'),
+  colourful('AppIcon', 'Colourful'),
+  blackAndWhite('AppIconBW', 'Black and white');
 
   const AppIconChoice(this.wireName, this.label);
 
@@ -39,7 +40,7 @@ enum AppIconChoice {
       };
 
   static AppIconChoice fromWireName(String? name) => AppIconChoice.values
-      .firstWhere((c) => c.wireName == name, orElse: () => AppIconChoice.colourful);
+      .firstWhere((c) => c.wireName == name, orElse: () => AppIconChoice.sukun);
 }
 
 class AppIcon {
@@ -48,7 +49,7 @@ class AppIcon {
   /// The icon on the home screen, for in-app places that show it (the
   /// profile button). Read from iOS once, then kept current by [set].
   static final ValueNotifier<AppIconChoice> shown = () {
-    final n = ValueNotifier(AppIconChoice.colourful);
+    final n = ValueNotifier(AppIconChoice.sukun);
     current().then((c) => n.value = c);
     return n;
   }();
@@ -68,14 +69,14 @@ class AppIcon {
   /// What the home screen is showing right now, straight from iOS.
   static Future<AppIconChoice> current() async {
     if (defaultTargetPlatform != TargetPlatform.iOS) {
-      return AppIconChoice.colourful;
+      return AppIconChoice.sukun;
     }
     try {
       return AppIconChoice.fromWireName(
           await _ch.invokeMethod<String>('current'));
     } catch (e) {
       debugPrint('[app_icon] current failed: $e');
-      return AppIconChoice.colourful;
+      return AppIconChoice.sukun;
     }
   }
 
