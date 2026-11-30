@@ -1036,8 +1036,16 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           _overnight(c, p, d)),
 
       // ── 7 · ONE TAKEAWAY ──
-      if (d.isLatestNight && !widget.embedded)
+      // The details sheet carries everything, so tonight's plan shows here on
+      // the tab as well (it used to be left to the tab's footer).
+      if (d.isLatestNight && (SleepDetail.debugDetailsInline ? !widget.embedded : true))
         Section(l?.sleepDetailTonightSection ?? 'Tonight', _tonight(c, p, d)),
+
+      // ── 8 · THE LAST NIGHTS ──
+      if (_recentNights(c, p, d) case final recent?) Section('Recent nights', recent),
+
+      // ── 9 · WHEN YOU FALL ASLEEP ──
+      if (_bedtimeRhythm(c, p, d) case final rhythm?) Section('Bedtime rhythm', rhythm),
 
       const SizedBox(height: S.x5),
       investigateRow(
@@ -1207,6 +1215,102 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ]),
 
     ]);
+  }
+
+  /// The last nights as bars against the need (up to 14, last night lit),
+  /// with their average. Null until there are at least three nights.
+  Widget? _recentNights(BuildContext c, P p, SleepData d) {
+    final tst = (d.night['duration_min'] as num?)?.toDouble();
+    final hist = [...d.tstHistory];
+    if (d.isLatestNight && tst != null) hist.add(tst);
+    final nights = hist.length > 14 ? hist.sublist(hist.length - 14) : hist;
+    if (nights.length < 3) return null;
+    final need = d.need.value ?? 480;
+    final top = math.max(need * 1.15, nights.reduce(math.max) * 1.05);
+    final avg = nights.reduce((a, b) => a + b) / nights.length;
+    final atOrOver = nights.where((v) => v >= need - 15).length;
+    const h = 120.0;
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('Average ${hm(avg)}', style: FO.cardHead.copyWith(color: p.ink))),
+          Text('$atOrOver of ${nights.length} met your need', style: FO.rowSub.copyWith(color: p.ink2)),
+        ]),
+        const SizedBox(height: S.x3),
+        SizedBox(
+          height: h,
+          child: Stack(children: [
+            // The bars stand on the chart's floor, on the same scale as the
+            // need line above them.
+            Positioned.fill(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < nights.length; i++)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Container(
+                      height: math.max(4, nights[i] / top * h),
+                      decoration: BoxDecoration(
+                        borderRadius: R.rPill,
+                        color: i == nights.length - 1 && d.isLatestNight
+                            ? C.champagne
+                            : Hypnogram.pigment[SleepStage.light]!.withValues(alpha: nights[i] >= need - 15 ? .9 : .45),
+                      ),
+                    ),
+                  ),
+                ),
+            ])),
+            // The need, as a dashed line across the bars.
+            Positioned(
+              left: 0, right: 0, top: h - need / top * h,
+              child: Row(children: [
+                for (var i = 0; i < 40; i++)
+                  Expanded(child: Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 2),
+                      color: p.ink.withValues(alpha: i.isEven ? .55 : 0))),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: S.x2),
+        Text('The dashed line is your need${d.need.value == null ? ' (8 hours until it is known)' : ''}. '
+            '${d.isLatestNight ? 'The gold bar is last night.' : ''}',
+            style: F.cap.copyWith(color: p.ink3)),
+      ]),
+    );
+  }
+
+  /// When sleep usually starts, and how much it moves, from the last nights'
+  /// onsets. Null with fewer than five.
+  Widget? _bedtimeRhythm(BuildContext c, P p, SleepData d) {
+    final on = [...d.onsetHistory];
+    if ((d.night['onset_ts'] as num?) case final o? when d.isLatestNight) on.add(o.round());
+    if (on.length < 5) return null;
+    // Minutes after noon, so a night either side of midnight stays together.
+    final mins = [
+      for (final ts in on)
+        () {
+          final t = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+          return ((t.hour * 60 + t.minute) - 12 * 60 + 24 * 60) % (24 * 60);
+        }()
+    ]..sort();
+    final mid = mins[mins.length ~/ 2];
+    final q1 = mins[mins.length ~/ 4], q3 = mins[(mins.length * 3) ~/ 4];
+    final spread = ((q3 - q1) / 2).round();
+    final clock = (mid + 12 * 60) % (24 * 60);
+    final h = clock ~/ 60, m = clock % 60;
+    final at = '${h % 12 == 0 ? 12 : h % 12}:${m.toString().padLeft(2, '0')} ${h < 12 ? 'AM' : 'PM'}';
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Usually asleep by $at', style: FO.cardHead.copyWith(color: p.ink)),
+        const SizedBox(height: S.x1),
+        Text(
+            spread <= 20
+                ? 'Steady: most nights start within $spread min of that.'
+                : 'It moves: most nights start within $spread min of that. A steadier bedtime helps sleep come easier.',
+            style: FO.rowSub.copyWith(color: p.ink2)),
+        const SizedBox(height: S.x1),
+        Text('From your last ${on.length} nights.', style: F.cap.copyWith(color: p.ink3)),
+      ]),
+    );
   }
 
   /// Last night's breathing rate, for the sky's pace; a calm 14 when the band
