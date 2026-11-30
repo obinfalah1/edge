@@ -400,7 +400,7 @@ struct SkyFajrRow: View {
         HStack(spacing: 5) {
           Circle().fill(data.fajrEnabled && (data.onBand || data.afterPrayer) ? SkyLook.mint : SkyLook.champagne).frame(width: 6, height: 6)
           Text(!data.fajrEnabled ? "Off" : (data.onBand ? "On your band · +\(data.offset) min"
-                                          : data.afterPrayer ? "Goes on after Maghrib" : "Not on the band yet"))
+                                          : data.afterPrayer ? "Goes on after Isha" : "Not on the band yet"))
             .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.62)).lineLimit(1)
         }
       }

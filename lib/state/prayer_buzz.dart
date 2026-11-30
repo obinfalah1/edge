@@ -42,10 +42,11 @@ enum Prayer {
 
   String label(bool arabicUi) => arabicUi ? arabic : api;
 
-  /// The prayers that take the band's one alarm slot. Isha does not (owner,
-  /// 2026-11-30): after Maghrib's buzz the slot goes back to Fajr and holds it
-  /// all night, so a phone that is away or closed overnight cannot cost Fajr.
-  static const onBand = [dhuhr, asr, maghrib];
+  /// The prayers that take the band's one alarm slot: all four (owner,
+  /// 2026-11-30, Isha back). After Isha's buzz the phone puts Fajr back on the
+  /// band; if it has not within a few minutes, a notification says so (see
+  /// [kFajrCheckDelay]).
+  static const onBand = [dhuhr, asr, maghrib, isha];
 }
 
 const String _kOffset = 'prayer_buzz_offset_min';
@@ -327,6 +328,25 @@ bool isPrayerBuzzEpoch(SharedPreferences prefs, int? epoch) {
   }
   return false;
 }
+
+/// The prayer whose buzz the band's alarm at [epoch] is, or null.
+Prayer? prayerBuzzAt(SharedPreferences prefs, int? epoch) {
+  if (!kPrayerBuzzes || epoch == null) return null;
+  final s = PrayerBuzzSettings.load(prefs);
+  if (!s.anyOn) return null;
+  for (final day in PrayerTimes.readCache(prefs).values) {
+    for (final p in Prayer.onBand) {
+      if (!s.isOn(p)) continue;
+      final sec = day[p.name];
+      if (sec != null && (sec + s.offsetMinutes * 60 - epoch).abs() <= 60) return p;
+    }
+  }
+  return null;
+}
+
+/// How long after Isha's buzz Fajr must be back on the band before the phone
+/// says so in a notification.
+const Duration kFajrCheckDelay = Duration(minutes: 10);
 
 /// A prayer buzz is two short buzzes: done well inside this, so the next
 /// alarm can go on sooner than after a long wake pattern.

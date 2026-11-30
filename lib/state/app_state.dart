@@ -5836,6 +5836,27 @@ class AppState extends ChangeNotifier {
   PrayerBuzzSettings _prayer = const PrayerBuzzSettings();
   PrayerBuzzSettings get prayerBuzz => _prayer;
 
+  /// Isha's buzz just went on the band: if Fajr is not back on it a few
+  /// minutes after that buzz (the phone was away or Edge was closed), the
+  /// phone says so. Any other alarm going on the band clears the warning.
+  Future<void> _fajrAfterIshaCheck(int epoch) async {
+    final sp = Prefs.instance;
+    if (sp == null) return;
+    final isha = prayerBuzzAt(sp, epoch) == Prayer.isha;
+    if (!isha || !_fajr.enabled) {
+      await NotificationService.instance.cancel(NotificationService.idFajrAfterIsha);
+      return;
+    }
+    await NotificationService.instance.scheduleOnce(
+      id: NotificationService.idFajrAfterIsha,
+      category: NotifCategory.reminders,
+      title: 'Fajr is not on your band',
+      body: 'Open Edge so your Fajr alarm goes on the band.',
+      at: DateTime.fromMillisecondsSinceEpoch(epoch * 1000).add(kFajrCheckDelay),
+      route: '/today',
+    );
+  }
+
   /// True when the band's one alarm currently holds a prayer buzz, not a wake
   /// alarm: Fajr goes back on after it (after Maghrib's at the latest).
   bool get alarmHoldsPrayer {
@@ -6528,6 +6549,7 @@ class AppState extends ChangeNotifier {
     // Lights follow the alarm only once a band holds it; best effort.
     // A prayer buzz is not a wake-up: no sunrise for it.
     final prayerBuzz = Prefs.instance != null && isPrayerBuzzEpoch(Prefs.instance!, epoch);
+    unawaited(_fajrAfterIshaCheck(epoch));
     if (armedFor == paired?.remoteId && !prayerBuzz) unawaited(hueSunriseFor(when));
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '

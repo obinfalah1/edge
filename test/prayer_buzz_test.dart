@@ -53,11 +53,11 @@ void main() {
     expect(n.prayer, Prayer.asr);
     expect(n.at.toUtc(), dubai(15, 9));
     // Dhuhr off is skipped even though it comes first.
-    // Isha never takes the band's alarm (owner, 2026-11-30): Fajr keeps the
-    // slot from Maghrib through the night, so the next one is tomorrow's Asr.
+    // Isha takes the slot too (owner, 2026-11-30, Isha back).
     final both = asrOnly.toggle(Prayer.isha).copyWith(offsetMinutes: 5);
     final after = nextPrayerBuzz(cache, both, dubai(15, 20))!;
-    expect(after.prayer, Prayer.asr);
+    expect(after.prayer, Prayer.isha);
+    expect(after.at.toUtc(), dubai(18, 55));
     // Switching off removes it again.
     expect(both.toggle(Prayer.isha).isOn(Prayer.isha), isFalse);
   });
@@ -130,10 +130,12 @@ void main() {
     final p = await SharedPreferences.getInstance();
     final dhuhr = cache['2026-11-20']!['dhuhr']!;
     final isha = cache['2026-11-20']!['isha']!;
-    // On by default; Isha never takes the slot, so its time is not a buzz.
+    // On by default, all four; Isha's buzz is told apart for the Fajr check.
     expect(isPrayerBuzzEpoch(p, dhuhr), isTrue);
     expect(isPrayerBuzzEpoch(p, dhuhr + 30), isTrue);
-    expect(isPrayerBuzzEpoch(p, isha), isFalse);
+    expect(isPrayerBuzzEpoch(p, isha), isTrue);
+    expect(prayerBuzzAt(p, isha), Prayer.isha);
+    expect(prayerBuzzAt(p, dhuhr), Prayer.dhuhr);
     expect(isPrayerBuzzEpoch(p, dhuhr + 3600), isFalse);
     expect(isPrayerBuzzEpoch(p, null), isFalse);
   });

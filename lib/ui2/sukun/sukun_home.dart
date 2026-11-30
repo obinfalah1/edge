@@ -761,7 +761,7 @@ class SukunFajrCard extends StatelessWidget {
         : onBand
             ? 'On your band${offset == null ? '' : ' · +$offset min'}'
             : afterPrayer
-                ? 'Goes on after Maghrib'
+                ? 'Goes on after Isha'
                 : 'Not on the band yet${offset == null ? '' : ' · +$offset min'}';
     return SukunGlass(
       sky: sky,

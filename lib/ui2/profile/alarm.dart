@@ -622,7 +622,7 @@ class AlarmScreenView extends StatelessWidget {
       // alarm, exactly as the Fajr-only app.
       SetRow(LucideIcons.bellRing, C.green, 'Prayer buzzes',
           sub: s.master
-              ? 'A short buzz at Dhuhr, Asr and Maghrib. Fajr stays on the band all night.'
+              ? 'A short buzz at each prayer. After Isha, Fajr goes back on the band; if it cannot, your phone tells you.'
               : 'Off: only Fajr and your weekly alarm use the band.',
           chevron: false,
           trailing: Switch.adaptive(
@@ -858,7 +858,7 @@ class AlarmScreenView extends StatelessWidget {
         AlarmArmState.pending => 'Waiting',
         AlarmArmState.unknown => 'Not confirmed',
         AlarmArmState.none => 'Not set',
-        AlarmArmState.queued => 'After Maghrib',
+        AlarmArmState.queued => 'After Isha',
       };
 
   static String _localizedStateLabel(BuildContext c, AlarmArmState s) {
@@ -868,7 +868,7 @@ class AlarmScreenView extends StatelessWidget {
       AlarmArmState.pending => l?.alarmStateWaiting ?? 'Waiting',
       AlarmArmState.unknown => l?.alarmStateNotConfirmed ?? 'Not confirmed',
       AlarmArmState.none => l?.alarmStateNotSet ?? 'Not set',
-      AlarmArmState.queued => 'After Maghrib',
+      AlarmArmState.queued => 'After Isha',
     };
   }
 
@@ -914,7 +914,7 @@ class AlarmScreenView extends StatelessWidget {
           'This is the time the app last sent, but the band never confirmed it. Set it again while connected if you need to be sure.',
       AlarmArmState.none => null,
       AlarmArmState.queued =>
-          'The band holds one alarm at a time. Fajr goes back on right after the next prayer buzz, and stays on all night from Maghrib.',
+          'The band holds one alarm at a time. Fajr goes back on right after the next prayer buzz, and stays on all night from Isha. If it does not, your phone tells you.',
     };
   }
 }
