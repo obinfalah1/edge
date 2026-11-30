@@ -59,6 +59,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'fajr_alarm_repeat_n': 'how many repeats this morning’s Fajr buzz has had',
   'fajr_test_until_ms': 'a test buzz in progress; over within two minutes',
   'prayer_buzz_cache_v1': 'prayer times cached for this phone’s location; fetched again',
+  'weather_now_v1': 'the weather last fetched for this phone’s location; fetched again',
   'prayer_buzz_fetched_at_ms': 'when this phone last fetched prayer times',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../sky/sky_model.dart';
+import '../../weather/weather.dart';
 import '../theme.dart';
 import '../grammar.dart';
 import '../observatory.dart';
@@ -38,11 +39,13 @@ class SukunSkyBackdrop extends StatelessWidget {
   final bool anchored;
   /// Paint the sea along the bottom (Today); other pages show sky only.
   final bool sea;
-  const SukunSkyBackdrop({super.key, required this.sky, this.anchored = false, this.sea = true});
+  /// The weather now, for the clouds and a rainy sky; null draws a fair day.
+  final WeatherNow? weather;
+  const SukunSkyBackdrop({super.key, required this.sky, this.anchored = false, this.sea = true, this.weather});
 
   @override
   Widget build(BuildContext c) => CustomPaint(
-        painter: _SkyPainter(sky, anchored ? skyAnchor : null, sea),
+        painter: _SkyPainter(sky, anchored ? skyAnchor : null, sea, weather),
         child: const SizedBox.expand(),
       );
 }
@@ -51,7 +54,8 @@ class _SkyPainter extends CustomPainter {
   final SkyState sky;
   final ValueNotifier<SkyAnchor?>? anchor;
   final bool sea;
-  _SkyPainter(this.sky, this.anchor, [this.sea = true]) : super(repaint: anchor);
+  final WeatherNow? weather;
+  _SkyPainter(this.sky, this.anchor, [this.sea = true, this.weather]) : super(repaint: anchor);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -119,7 +123,17 @@ class _SkyPainter extends CustomPainter {
     }
     // Soft clouds at every hour; at sunrise and sunset the lit streaks
     // below take over from them.
-    if (glow < .6) _clouds(canvas, size, a?.horizonY ?? size.height * .62, 1 - glow / .6);
+    final w = weather;
+    // Rain greys the sky a little.
+    if (w != null && (w.raining || w.kind == WeatherKind.cloudy || w.kind == WeatherKind.fog)) {
+      final grey = w.raining ? .18 + .17 * w.rainStrength : .12;
+      canvas.drawRect(r, Paint()..color = (sky.isNight ? O.ink0 : O.rainGrey).withValues(alpha: grey));
+    }
+    // Clouds follow the real cloud cover (a fair sky without a reading).
+    final cover = w?.cloud ?? .45;
+    if (glow < .6 || cover > .6) {
+      _clouds(canvas, size, a?.horizonY ?? size.height * .62, math.max(1 - glow / .6, cover > .6 ? .7 : 0), cover);
+    }
     if (a != null) {
       if (glow > 0.01) _sunset(canvas, size, a, glow);
       return;
@@ -139,7 +153,7 @@ class _SkyPainter extends CustomPainter {
 
   /// Thin drifting clouds above the sea line: white and soft by day, faint
   /// moonlit grey by night. Each is a few blurred puffs, never a hard shape.
-  void _clouds(Canvas canvas, Size size, double hy, double k) {
+  void _clouds(Canvas canvas, Size size, double hy, double k, double cover) {
     if (k <= 0) return;
     final w = size.width;
     final night = sky.isNight;
@@ -148,13 +162,15 @@ class _SkyPainter extends CustomPainter {
     final rnd = math.Random(41);
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, 0, w, hy));
-    for (var i = 0; i < 6; i++) {
-      final cy = hy * (.18 + rnd.nextDouble() * .62);
+    // More clouds than before, and more again on a cloudy day.
+    final count = (5 + 13 * cover).round();
+    for (var i = 0; i < count; i++) {
+      final cy = hy * (.08 + rnd.nextDouble() * .74);
       final cx = rnd.nextDouble() * w;
       final cw = 110 + rnd.nextDouble() * 170;
       final depth = (cy / hy).clamp(0.0, 1.0); // lower = farther = flatter
       final ch = (14 + rnd.nextDouble() * 16) * (1.2 - depth * .6);
-      final alpha = (night ? .10 : .42) * k * (.55 + rnd.nextDouble() * .45);
+      final alpha = (night ? .10 + .1 * cover : .36 + .3 * cover) * k * (.55 + rnd.nextDouble() * .45);
       for (var j = 0; j < 4; j++) {
         final px = cx + (rnd.nextDouble() - .5) * cw * .7;
         final py = cy + (rnd.nextDouble() - .5) * ch * .5;
@@ -228,7 +244,7 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter o) => o.sky != sky || o.anchor != anchor || o.sea != sea;
+  bool shouldRepaint(_SkyPainter o) => o.sky != sky || o.anchor != anchor || o.sea != sea || o.weather?.code != weather?.code || o.weather?.cloud != weather?.cloud;
 }
 
 /// Where a body sits on the arc: a true half circle standing on the horizon
@@ -347,7 +363,10 @@ class SukunSkyArc extends StatelessWidget {
   // No prayer dots on the arc by default (owner, 2026-11-30): Fajr and Isha
   // fall in the dark, so the sun's path could only ever show four of five;
   // the rail under it carries all five.
-  const SukunSkyArc({super.key, required this.sky, required this.now, this.marks = const []});
+  const SukunSkyArc({super.key, required this.sky, required this.now, this.marks = const [], this.veil = 0});
+
+  /// 0..1: how much cloud hides the sun or moon (an overcast or rainy sky).
+  final double veil;
 
   @override
   Widget build(BuildContext c) {
@@ -421,7 +440,7 @@ class SukunSkyArc extends StatelessWidget {
                   top: pos.dy - bodySize * 2,
                   width: bodySize * 4,
                   height: bodySize * 4,
-                  child: Center(child: body),
+                  child: Center(child: Opacity(opacity: 1 - .65 * veil.clamp(0.0, 1.0), child: body)),
                 ),
               ]),
             ),
@@ -1299,4 +1318,163 @@ class _SeaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SeaPainter o) => o.sky != sky || o.glintX != glintX || o.glint != glint;
+}
+
+/// Rain over Today when it is raining: thin streaks falling across the sky
+/// and small rings opening on the sea where drops land. Still under reduced
+/// motion (a few still streaks), paused off-screen and in tests.
+class SukunRain extends StatefulWidget {
+  final double strength; // 0..1
+  final bool night;
+  const SukunRain({super.key, required this.strength, required this.night});
+  @override
+  State<SukunRain> createState() => _SukunRainState();
+}
+
+class _SukunRainState extends State<SukunRain> with WidgetsBindingObserver {
+  Timer? _timer;
+  final _t = ValueNotifier<double>(0);
+  final _clock = Stopwatch();
+  bool _visible = true, _foreground = true;
+
+  void _sync() {
+    final on = Motion.enabled(context) && !_underTest && _visible && _foreground;
+    if (on && _timer == null) {
+      _clock.start();
+      _timer = Timer.periodic(Motion.seaFrame, (_) => _t.value = _clock.elapsedMilliseconds / 1000);
+    } else if (!on && _timer != null) {
+      _timer!.cancel();
+      _timer = null;
+      _clock.stop();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.valuesOf(context).enabled;
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) => IgnorePointer(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _RainPainter(_t, widget.strength, widget.night, skyAnchor),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+}
+
+class _RainPainter extends CustomPainter {
+  final ValueNotifier<double> t;
+  final double k;
+  final bool night;
+  final ValueNotifier<SkyAnchor?> anchor;
+  _RainPainter(this.t, this.k, this.night, this.anchor) : super(repaint: t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final time = t.value;
+    final rnd = math.Random(5);
+    final n = (40 + 110 * k).round();
+    final col = (night ? O.pearl : C.white).withValues(alpha: night ? .22 : .38);
+    final p = Paint()..color = col..strokeWidth = 1..strokeCap = StrokeCap.round;
+    final hy = anchor.value?.horizonY ?? size.height * .62;
+    for (var i = 0; i < n; i++) {
+      final x0 = rnd.nextDouble() * size.width;
+      final speed = 520 + rnd.nextDouble() * 380;
+      final len = 10 + rnd.nextDouble() * 14;
+      final phase = rnd.nextDouble() * size.height;
+      final y = (phase + time * speed) % (size.height + 40) - 20;
+      // A slight slant, as rain falls in a little wind.
+      final x = (x0 + y * .12) % size.width;
+      canvas.drawLine(Offset(x, y), Offset(x - len * .12, y - len), p);
+    }
+    // Rings on the sea where drops land: each grows and fades.
+    final ring = Paint()..style = PaintingStyle.stroke..strokeWidth = .8;
+    for (var i = 0; i < (8 + 22 * k).round(); i++) {
+      final x = rnd.nextDouble() * size.width;
+      final depth = rnd.nextDouble();
+      final y = hy + 8 + depth * depth * (size.height - hy - 8);
+      final life = (time * (.6 + rnd.nextDouble() * .5) + rnd.nextDouble()) % 1;
+      final r = (2 + 10 * life) * (.4 + depth);
+      ring.color = col.withValues(alpha: (1 - life) * (night ? .25 : .35));
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.scale(1, .32);
+      canvas.drawCircle(Offset.zero, r, ring);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RainPainter o) => o.k != k || o.night != night;
+}
+
+/// The temperature on Today's header: an icon for the weather and the
+/// degrees; a tap says the condition in words ("Light rain").
+class SukunWeather extends StatefulWidget {
+  final SkyState sky;
+  final WeatherNow weather;
+  final bool fahrenheit;
+  const SukunWeather({super.key, required this.sky, required this.weather, this.fahrenheit = false});
+  @override
+  State<SukunWeather> createState() => _SukunWeatherState();
+}
+
+class _SukunWeatherState extends State<SukunWeather> {
+  bool _words = false;
+
+  @override
+  Widget build(BuildContext c) {
+    final w = widget.weather;
+    final ink = skyTopInk(widget.sky);
+    final night = widget.sky.isNight;
+    final icon = switch (w.kind) {
+      WeatherKind.clear => night ? LucideIcons.moon : LucideIcons.sun,
+      WeatherKind.partly => night ? LucideIcons.cloudMoon : LucideIcons.cloudSun,
+      WeatherKind.cloudy => LucideIcons.cloud,
+      WeatherKind.fog => LucideIcons.cloudFog,
+      WeatherKind.drizzle => LucideIcons.cloudDrizzle,
+      WeatherKind.rain => LucideIcons.cloudRain,
+      WeatherKind.storm => LucideIcons.cloudLightning,
+      WeatherKind.snow => LucideIcons.cloudSnow,
+    };
+    final deg = widget.fahrenheit ? w.tempC * 9 / 5 + 32 : w.tempC;
+    return Pressable(
+      onTap: () => setState(() => _words = !_words),
+      semanticLabel: '${w.words}, ${deg.round()} degrees',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: S.x1, vertical: S.x1),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 17, color: ink.withValues(alpha: .9)),
+          const SizedBox(width: S.x1),
+          Text(_words ? '${w.words} · ${deg.round()}°' : '${deg.round()}°',
+              style: FO.rowValue.copyWith(color: ink)),
+        ]),
+      ),
+    );
+  }
 }

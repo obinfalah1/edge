@@ -24,6 +24,7 @@ import 'observatory.dart';
 import 'sukun/sukun_home.dart';
 import '../sky/sky_clock.dart';
 import '../sky/sky_model.dart';
+import '../weather/weather.dart';
 
 /// The four primary destinations, in bar order.
 enum ShellDomain {
@@ -198,15 +199,21 @@ class _AppShellState extends State<AppShell> {
           if (_current == ShellDomain.today)
             Positioned.fill(
               child: ListenableBuilder(
-                listenable: SkyClock.instance,
+                listenable: Listenable.merge([SkyClock.instance, Weather.instance]),
                 builder: (c, _) {
                   final now = SkyClock.instance.now;
                   final sky = SkyModel.state(now, SkyDays.on(now), dark: false); // Today's sky follows the time, not dark mode
+                  final w = Weather.instance.now;
                   // The status bar's icons follow the sky too: dark over a
                   // bright morning, light at night.
                   return AnnotatedRegion<SystemUiOverlayStyle>(
                     value: sky.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-                    child: SukunSkyBackdrop(sky: sky, anchored: true),
+                    child: Stack(fit: StackFit.expand, children: [
+                      SukunSkyBackdrop(sky: sky, anchored: true, weather: w),
+                      // Rain falls in front of the sky and the sea, behind
+                      // the cards.
+                      if (w != null && w.raining) SukunRain(strength: w.rainStrength, night: sky.isNight),
+                    ]),
                   );
                 },
               ),
@@ -228,10 +235,14 @@ class _AppShellState extends State<AppShell> {
                 // than a hard edge where the scroll area ends.
                 child: ShaderMask(
                   blendMode: BlendMode.dstIn,
+                  // Not on Today: there the fade would rub out the sea itself
+                  // and show the sky through it as a band (owner, on device).
                   shaderCallback: (r) => LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: const [C.white, C.white, O.clear],
+                    colors: _current == ShellDomain.today
+                        ? const [C.white, C.white, C.white]
+                        : const [C.white, C.white, O.clear],
                     stops: [0, 1 - (S.x6 / (r.height <= 0 ? 1 : r.height)).clamp(0.0, 1.0), 1],
                   ).createShader(r),
                   child: IndexedStack(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import 'weather/weather.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -94,6 +96,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // The sky widget gets today's prayer times on a cold start too, not
       // only on resume or when the band reports.
       unawaited(app.pushSkyWidget());
+      unawaited(Weather.instance.refresh());
       if (app.isPaired) app.openSession();
     });
   }
@@ -192,6 +195,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // a lock screen looking current.
       unawaited(WidgetService.refresh(app.repo));
       unawaited(app.pushSkyWidget());
+      unawaited(Weather.instance.refresh());
       if (app.isPaired) app.openSession();
       app.startScaleWatcher();
     } else if (state == AppLifecycleState.hidden ||

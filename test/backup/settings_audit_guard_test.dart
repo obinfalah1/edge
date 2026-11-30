@@ -89,6 +89,7 @@ const _mustStay = {
   'fajr_alarm_coords_source', 'fajr_alarm_repeat_at', 'fajr_alarm_repeat_n',
   'fajr_test_until_ms',
   'prayer_buzz_cache_v1', 'prayer_buzz_fetched_at_ms',
+  'weather_now_v1',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
   // Permission and grant are per install.
   'health_weight_perm_asked', 'health_weight_grant_seen',

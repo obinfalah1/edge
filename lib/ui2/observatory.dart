@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../sky/sky_clock.dart';
 import '../sky/sky_model.dart';
+import '../weather/weather.dart';
 import 'grammar.dart';
 import 'sukun/sukun_home.dart' show SukunSkyBackdrop;
 import 'theme.dart';
@@ -28,7 +29,7 @@ class ObsBackdrop extends StatelessWidget {
     final p = P.of(c);
     return IgnorePointer(
       child: ListenableBuilder(
-        listenable: SkyClock.instance,
+        listenable: Listenable.merge([SkyClock.instance, Weather.instance]),
         builder: (c, _) {
           final now = SkyClock.instance.now;
           final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
@@ -37,7 +38,7 @@ class ObsBackdrop extends StatelessWidget {
           // keeps the full sky; its text sits on frosted glass).
           final veil = !sky.light && !sky.isNight;
           return Stack(fit: StackFit.expand, children: [
-            SukunSkyBackdrop(sky: sky, sea: false),
+            SukunSkyBackdrop(sky: sky, sea: false, weather: Weather.instance.now),
             if (veil)
               DecoratedBox(
                 decoration: BoxDecoration(

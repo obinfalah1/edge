@@ -77,6 +77,7 @@ import '../profile/wearable_numbers.dart'
 import '../ui2.dart';
 import '../sukun/sukun_home.dart';
 import '../../sky/sky_clock.dart';
+import '../../weather/weather.dart';
 import '../../sky/sky_model.dart';
 import '../guides/help_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
@@ -2384,6 +2385,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           // Today's sky follows the time of day, not the phone's dark mode:
           // a morning looks like a morning (owner, 2026-11-30).
           final sky = SkyModel.state(now, day, dark: false);
+          // Weather is fetched again at most every 30 minutes while Today is up.
+          unawaited(Weather.instance.refresh());
           final next = SkyDays.nextPrayer(now);
           final app = context.watch<AppState>();
           final fajrAt = app.fajrAlarmNext;
@@ -2412,6 +2415,19 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               now: now,
               hijri: day?.hijriText,
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                // The weather now: degrees and an icon; a tap says it in words.
+                ListenableBuilder(
+                  listenable: Weather.instance,
+                  builder: (c, _) {
+                    final w = Weather.instance.now;
+                    if (w == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(right: S.x1),
+                      child: SukunWeather(sky: sky, weather: w,
+                          fahrenheit: unitsOf(c)?.isImperial ?? false),
+                    );
+                  },
+                ),
                 if (battery != null)
                   SukunBatteryPill(sky: sky, percent: battery.$1, charging: battery.$2, days: app.batteryDaysLeft),
                 const SizedBox(width: S.x2),
@@ -2471,7 +2487,14 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             const Spacer(),
             SizedBox(
                 height: MediaQuery.sizeOf(c).height < 840 ? 168 : 225,
-                child: SukunSkyArc(sky: sky, now: now)),
+                child: ListenableBuilder(
+                    listenable: Weather.instance,
+                    builder: (c, _) {
+                      final w = Weather.instance.now;
+                      // Overcast or rain hides the sun (or moon) a little.
+                      final veil = w == null ? 0.0 : w.raining ? .7 : ((w.cloud - .6) / .4).clamp(0.0, 1.0) * .8;
+                      return SukunSkyArc(sky: sky, now: now, veil: veil);
+                    })),
             const SizedBox(height: S.x3),
             if (day != null) SukunPrayerStrip(sky: sky.onSea(), day: day, next: next?.$1),
             const SizedBox(height: S.x3),
@@ -2538,6 +2561,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             return false;
           },
           child: SingleChildScrollView(
+            // The sea runs on below the scroll area, behind the bottom bar,
+            // even while the page bounces: nothing clips it.
+            clipBehavior: Clip.none,
             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: ConstrainedBox(
