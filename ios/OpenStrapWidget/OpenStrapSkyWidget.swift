@@ -68,13 +68,43 @@ struct SkyState {
   var ink: Color { light ? SkyLook.ink : SkyLook.pearl }
   var accent: Color { light ? SkyLook.bronze : SkyLook.champagne }
 
+  /// The sea under the horizon: the sky's colour mirrored at the line,
+  /// darker toward the viewer (as in the app's Today).
+  var sea: (top: Color, deep: Color, glint: Color) {
+    func c(_ hex: Int) -> Color { SkyLook.c(hex) }
+    switch phase {
+    case .night: return (c(0x0B2228), c(0x03090C), SkyLook.pearl)
+    case .fajr: return (c(0x2B2C52), c(0x070B1C), SkyLook.pearl)
+    case .dawn: return (c(0xC98A7A), c(0x1E2A4A), c(0xFFC48A))
+    case .morning: return (c(0x8FB4D6), c(0x3B78AE), c(0xFFF1D6))
+    case .noon: return (c(0x88AFD2), c(0x3B78AE), c(0xFFF4E0))
+    case .afternoon: return (c(0xA8B4BE), c(0x3B78AE), c(0xFFE2B0))
+    case .sunset: return (c(0xD9906A), c(0x161E3A), c(0xFFB46A))
+    case .dusk: return (c(0x4A3A58), c(0x0A0F22), SkyLook.pearl)
+    }
+  }
+
   static func at(_ now: Date, _ times: [SkyTime]) -> SkyState {
     let cal = Calendar.current
     let today = times.filter { cal.isDate($0.at, inSameDayAs: now) }
     func t(_ n: String) -> Date? { today.first { $0.name == n }?.at }
     guard let fajr = t("Fajr"), let rise = t("Sunrise"), let dhuhr = t("Dhuhr"),
           let asr = t("Asr"), let maghrib = t("Maghrib"), let isha = t("Isha") else {
-      return make(.night, 0.5)
+      // No prayer times yet: still match the time of day from the clock.
+      let h = Double(cal.component(.hour, from: now)) + Double(cal.component(.minute, from: now)) / 60
+      let day = min(max((h - 6.5) / 11, 0), 1)
+      let night = h >= 18 ? (h - 18) / 12.5 : (h + 6) / 12.5
+      switch h {
+      case ..<5: return make(.night, night)
+      case ..<6.2: return make(.fajr, night)
+      case ..<7.2: return make(.dawn, day)
+      case ..<11: return make(.morning, day)
+      case ..<15: return make(.noon, day)
+      case ..<16.8: return make(.afternoon, day)
+      case ..<18: return make(.sunset, day)
+      case ..<19.2: return make(.dusk, night)
+      default: return make(.night, night)
+      }
     }
     let m: (Double) -> TimeInterval = { $0 * 60 }
     let dayProgress = min(max(now.timeIntervalSince(rise) / maghrib.timeIntervalSince(rise), 0), 1)
@@ -109,7 +139,7 @@ struct SkyState {
     case .morning: return SkyState(phase: p, top: c(0x9CC3E6), middle: c(0xC9DFEE), horizon: c(0xFBE3BD), progress: progress)
     case .noon: return SkyState(phase: p, top: c(0x8FBCE6), middle: c(0xC2DCEF), horizon: c(0xF2E9D8), progress: progress)
     case .afternoon: return SkyState(phase: p, top: c(0xA7C3DE), middle: c(0xE6DCCB), horizon: c(0xF6D3A2), progress: progress)
-    case .sunset: return SkyState(phase: p, top: c(0x283152), middle: c(0x96696A), horizon: c(0xF0A46C), progress: progress)
+    case .sunset: return SkyState(phase: p, top: c(0x1E2A5A), middle: c(0xC46E7E), horizon: c(0xFFB765), progress: progress)
     case .dusk: return SkyState(phase: p, top: c(0x0A1530), middle: c(0x272A50), horizon: c(0x775066), progress: progress)
     }
   }
@@ -151,6 +181,44 @@ struct SeededGen: RandomNumberGenerator {
   }
 }
 
+/// A still frame of the app's sea: mirrored sky at the line, small ripples
+/// packed toward the horizon, and the path of light under the sun or moon.
+struct SkySea: View {
+  let sky: SkyState
+  let glintX: CGFloat
+  var body: some View {
+    let sea = sky.sea
+    Canvas { ctx, size in
+      let band = min(size.height, 90.0)
+      ctx.fill(Path(CGRect(origin: .zero, size: size)),
+               with: .linearGradient(Gradient(stops: [.init(color: sea.top, location: 0),
+                                                      .init(color: sea.deep, location: band / size.height)]),
+                                     startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+      var g = SystemRandomNumberGenerator.seeded(11)
+      for _ in 0..<140 {
+        let u = Double.random(in: 0...1, using: &g), d = u * u
+        let x = Double.random(in: -0.1...1.1, using: &g) * size.width
+        let len = (2 + 16 * (0.12 + d)) * Double.random(in: 0.5...1.5, using: &g)
+        let dark = Double.random(in: 0...1, using: &g) < 0.45
+        let y = 1 + d * band
+        var path = Path(); path.move(to: CGPoint(x: x, y: y)); path.addLine(to: CGPoint(x: x + len, y: y))
+        ctx.stroke(path, with: .color(dark ? Color.black.opacity(0.18) : Color.white.opacity(sky.isNight ? 0.08 : 0.16)),
+                   style: StrokeStyle(lineWidth: 0.5 + 1.2 * d, lineCap: .round))
+      }
+      for _ in 0..<60 {
+        let u = Double.random(in: 0...1, using: &g), d = pow(u, 1.6)
+        let off = Double.random(in: 0...1, using: &g) + Double.random(in: 0...1, using: &g) - 1
+        let x = glintX + off * (2 + 18 * d)
+        let len = (1.5 + 9 * d) * Double.random(in: 0.5...1.5, using: &g)
+        let y = 1 + d * band
+        var path = Path(); path.move(to: CGPoint(x: x - len / 2, y: y)); path.addLine(to: CGPoint(x: x + len / 2, y: y))
+        ctx.stroke(path, with: .color(sea.glint.opacity((0.85 - abs(off) * 0.7) * (1 - d * 0.5))),
+                   style: StrokeStyle(lineWidth: 0.6 + 1.2 * d, lineCap: .round))
+      }
+    }
+  }
+}
+
 /// The half circle on the horizon with the sun (by day) or the moon (by night).
 struct SkyArc: View {
   let sky: SkyState
@@ -165,11 +233,8 @@ struct SkyArc: View {
         return CGPoint(x: w / 2 - r * cos(a), y: horizon - r * sin(a))
       }
       ZStack {
-        if sky.isNight {
-          Rectangle().fill(LinearGradient(colors: [SkyLook.c(0x1A1830, 0.92), SkyLook.c(0x080A14, 0.96)],
-                                           startPoint: .top, endPoint: .bottom))
-            .frame(width: w + 40, height: 400).position(x: w / 2, y: horizon + 200)
-        }
+        SkySea(sky: sky, glintX: point(sky.progress).x + 20)
+          .frame(width: w + 40, height: 400).position(x: w / 2, y: horizon + 200)
         Rectangle().fill(sky.ink.opacity(0.25)).frame(width: w, height: 0.7).position(x: w / 2, y: horizon)
         ForEach(0..<41, id: \.self) { i in
           let f = Double(i) / 40

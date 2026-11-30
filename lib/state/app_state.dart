@@ -5776,6 +5776,7 @@ class AppState extends ChangeNotifier {
     }
     _readFajrState(prefs);
     notifyListeners();
+    unawaited(pushSkyWidget());
     if (!isConnected) return false;
     // While on, rewrite even when the instant is unchanged: the buzz pattern
     // may be what changed. Off goes the normal way, which DISABLEs the strap
@@ -5791,6 +5792,7 @@ class AppState extends ChangeNotifier {
         await FajrTimes.refresh(prefs, useGps: true, askPermission: true);
     _readFajrState(prefs);
     notifyListeners();
+    unawaited(pushSkyWidget());
     if (ok && _fajr.enabled && isConnected) {
       await _armNextAlarmOccurrence(force: true);
     }

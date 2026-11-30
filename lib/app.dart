@@ -91,6 +91,9 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       });
 
       final app = context.read<AppState>();
+      // The sky widget gets today's prayer times on a cold start too, not
+      // only on resume or when the band reports.
+      unawaited(app.pushSkyWidget());
       if (app.isPaired) app.openSession();
     });
   }
