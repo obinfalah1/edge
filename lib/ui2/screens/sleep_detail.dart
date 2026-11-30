@@ -521,7 +521,21 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   /// The pushed screen's scaffold, or the tab's own header and footer.
   Widget _frame(BuildContext c, String title, List<Widget> body,
-      {String sub = ''}) {
+      {String sub = '', Widget? pinned}) {
+    // [pinned] floats above the bottom bar (or the screen's foot) while the
+    // page scrolls under it; the page keeps room for it at its end.
+    if (pinned != null) {
+      final page = _frame(c, title, [...body, const SizedBox(height: S.x16)], sub: sub);
+      return Stack(children: [
+        page,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.paddingOf(c).bottom + S.x2,
+          child: Center(child: pinned),
+        ),
+      ]);
+    }
     if (!widget.embedded) return detailScaffold(c, title, body, sub: sub);
     final p = P.of(c);
     return RefreshIndicator(
@@ -867,15 +881,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // Owner, 2026-11-30: the page shows only what matters at a glance; every
     // detail the page had lives in a sheet that slides up from the handle.
     return _frame(c, title,
-        sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
+        sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '',
+        pinned: SleepDetail.debugDetailsInline ? null : _detailsHandle(c), [
       ...dayNavRow(_day ?? d.day, d.days, _goDay),
       if (SleepDetail.debugDetailsInline)
         ..._details(c)
-      else ...[
+      else
         _simple(c, p, d, n),
-        const SizedBox(height: S.x4),
-        _detailsHandle(c),
-      ],
     ]);
   }
 
@@ -1029,7 +1041,19 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
     final noc = n['nocturnal'];
     final low = noc is Map ? (noc['sleeping_hr_min'] as num?)?.toDouble() : null;
+    final avg = noc is Map ? (noc['sleeping_hr_avg'] as num?)?.toDouble() : null;
     final deep = _stageTotals(n)[SleepStage.deep];
+    // The night's heart rate, placed across the same night.
+    final hr = <(double, double)>[];
+    if (onset != null && wake != null && wake > onset && d.timeline['hr'] is List) {
+      for (final e in d.timeline['hr'] as List) {
+        if (e is Map && e['t'] is num && e['v'] is num) {
+          final f = (((e['t'] as num) - onset) / (wake - onset)).toDouble();
+          if (f >= 0 && f <= 1) hr.add((f, (e['v'] as num).toDouble()));
+        }
+      }
+    }
+    final rest = low ?? (hr.isEmpty ? null : hr.map((e) => e.$2).reduce(math.min));
 
     Widget quiet(String label, String value) => Column(children: [
           Text(value, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
@@ -1107,12 +1131,69 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ),
       ],
 
-      const SizedBox(height: S.x8),
+      const SizedBox(height: S.x6),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (low != null) Expanded(child: quiet('Resting', '${low.round()} bpm')),
+        if ((n['in_bed_min'] as num?) case final b?) Expanded(child: quiet('In bed', hm(b))),
         if (awake != null) Expanded(child: quiet('Awake', hm(awake))),
         if (deep != null) Expanded(child: quiet(l?.sleepDetailDeep ?? 'Deep', deep)),
       ]),
+
+      // ── Resting heart rate: its own section and its own line ──
+      if (rest != null) ...[
+        const SizedBox(height: S.x8),
+        Container(height: 1, color: p.ink.withValues(alpha: .12)),
+        const SizedBox(height: S.x6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: S.x1),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(LucideIcons.heart, size: 15, color: p.on(C.red)),
+              const SizedBox(width: S.x2),
+              Text('Resting heart rate', style: FO.cardHead.copyWith(color: p.ink)),
+            ]),
+            const SizedBox(height: S.x2),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic, children: [
+                    Text('${rest.round()}', style: FO.large.copyWith(color: p.ink)),
+                    Padding(padding: const EdgeInsets.only(left: 4),
+                        child: Text('bpm', style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .55)))),
+                  ]),
+                ),
+              ),
+              if (avg != null) ...[
+                const Spacer(),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('Night average', style: F.cap.copyWith(color: p.ink2)),
+                  Text('${avg.round()} bpm', style: FO.rowValue.copyWith(color: p.ink)),
+                ]),
+              ],
+            ]),
+            if (hr.length > 2) ...[
+              const SizedBox(height: S.x3),
+              SizedBox(
+                height: 130,
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: _HeartLinePainter(hr, rest, p.dark ? O.awake : p.on(C.red), p.ink3),
+                ),
+              ),
+              Row(children: [
+                Text(from, style: F.cap.copyWith(color: p.ink3)),
+                Expanded(
+                  child: Text('the dotted line is your resting rate',
+                      textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink3)),
+                ),
+                Text(to, style: F.cap.copyWith(color: p.ink3)),
+              ]),
+            ],
+          ]),
+        ),
+      ],
     ]);
   }
 
@@ -1122,12 +1203,27 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return SwipeUp(
       onOpen: () => _openDetails(c),
       semanticLabel: 'Full details',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: S.tap),
-        child: Column(children: [
-          Icon(LucideIcons.chevronUp, size: 18, color: p.ink3),
-          Text('Swipe up for full details', style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w700)),
-        ]),
+      child: ClipRRect(
+        borderRadius: R.rPill,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: S.tap),
+            padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x2),
+            // Nearly solid frosted glass: the page scrolls under it, so
+            // whatever passes behind must not read through the label.
+            decoration: BoxDecoration(
+              color: (p.dark ? O.ink0 : C.white).withValues(alpha: p.dark ? .78 : .86),
+              borderRadius: R.rPill,
+              border: Border.all(color: p.ink.withValues(alpha: .10)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(LucideIcons.chevronUp, size: 18, color: p.ink2),
+              const SizedBox(width: S.x2),
+              Text('Swipe up for full details', style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -3200,4 +3296,50 @@ class _TidePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TidePainter o) => o.depth != depth || o.tint != tint || o.fajr != fajr;
+}
+
+/// The night's heart rate as one softly glowing line over a faint fill, with
+/// the resting rate dotted across it.
+class _HeartLinePainter extends CustomPainter {
+  final List<(double, double)> pts;
+  final double rest;
+  final Color line, faint;
+  _HeartLinePainter(this.pts, this.rest, this.line, this.faint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = math.min(rest, pts.map((e) => e.$2).reduce(math.min)) - 3;
+    final hi = pts.map((e) => e.$2).reduce(math.max) + 3;
+    double yOf(double v) => size.height - 8 - (v - lo) / (hi - lo) * (size.height - 16);
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final o = Offset(pts[i].$1 * size.width, yOf(pts[i].$2));
+      if (i == 0) {
+        path.moveTo(o.dx, o.dy);
+      } else {
+        final a = Offset(pts[i - 1].$1 * size.width, yOf(pts[i - 1].$2));
+        path.quadraticBezierTo(a.dx, a.dy, (a.dx + o.dx) / 2, (a.dy + o.dy) / 2);
+      }
+    }
+    final last = Offset(pts.last.$1 * size.width, yOf(pts.last.$2));
+    path.lineTo(last.dx, last.dy);
+    final fill = Path.from(path)
+      ..lineTo(last.dx, size.height)
+      ..lineTo(pts.first.$1 * size.width, size.height)
+      ..close();
+    canvas.drawPath(fill, Paint()..shader = LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [line.withValues(alpha: .22), line.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size));
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = line.withValues(alpha: .3)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..color = line..strokeJoin = StrokeJoin.round);
+    final ry = yOf(rest);
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawLine(Offset(x, ry), Offset(x + 2.5, ry), Paint()..color = faint..strokeWidth = 1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeartLinePainter o) => o.pts != pts || o.rest != rest || o.line != line;
 }
