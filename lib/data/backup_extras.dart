@@ -138,6 +138,8 @@ const Map<String, String> kPrefTypes = {
   'prayer_buzz_master': 'bool',
   'sky_body_size': 'int',
   'sky_moon_phase': 'bool',
+  'ui_font': 'string',
+  'ui_small_scale': 'int',
   'prayer_note_on_fajr': 'bool',
   'prayer_note_on_dhuhr': 'bool',
   'prayer_note_on_asr': 'bool',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui2/sukun/typo_settings.dart' show loadTypo;
 import 'platform/app_icon.dart' show AppIcon;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
@@ -138,6 +139,8 @@ Future<void> main() async {
   // Cache SharedPreferences so UI screens can synchronously RESTORE saved
   // selections (tab, range toggles) in initState with no async flash.
   await _safeInit('Prefs', Prefs.ensureLoaded);
+  // The chosen font and small-text size, before the first frame.
+  loadTypo();
 
   // Resolve appearance (persisted choice + OS brightness) BEFORE the first frame
   // so login/signup already paint in the right mode (Ember on Paper / Char).

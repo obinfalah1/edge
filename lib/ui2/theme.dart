@@ -273,6 +273,31 @@ class P {
 /// the bundled Manrope (assets/fonts/Manrope) everywhere else — so Android and
 /// the golden tests render the same shapes the design was drawn in rather than
 /// silently landing on Roboto.
+/// The app's chosen display font and small-text size (owner, 2026-11-30).
+/// [apply] swaps Bodoni for the chosen face (titles and numbers keep their
+/// sizes) and scales only small text (20 pt and under), so the big numbers
+/// stay as they are.
+class Typo {
+  Typo._();
+  static const bodoni = 'Bodoni 72';
+  /// Fonts that ship with every iPhone, so nothing is downloaded.
+  static const fonts = [
+    'Bodoni 72', 'Didot', 'Baskerville', 'Hoefler Text', 'Iowan Old Style',
+    'Charter', 'Palatino', 'Optima', 'Avenir Next', 'Futura',
+  ];
+  static const scales = [0.9, 1.0, 1.1, 1.2, 1.3];
+  static String serif = bodoni;
+  static double smallScale = 1.0;
+
+  static TextStyle apply(TextStyle s) {
+    var out = s;
+    if (serif != bodoni && s.fontFamily == bodoni) out = out.copyWith(fontFamily: serif);
+    final size = s.fontSize;
+    if (smallScale != 1 && size != null && size <= 20) out = out.copyWith(fontSize: size * smallScale);
+    return out;
+  }
+}
+
 class F {
   static const _f = '.SF Pro Text';
   static const _fb = ['Manrope'];
@@ -284,7 +309,7 @@ class F {
   static const _tab = [FontFeature.tabularFigures()];
 
   // The 7 steps.
-  static const display = TextStyle(
+  static const _display = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -292,7 +317,7 @@ class F {
       height: 40 / 34,
       fontWeight: FontWeight.w400,
       letterSpacing: -.4);
-  static const t1 = TextStyle(
+  static const _t1 = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 28)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -300,7 +325,7 @@ class F {
       height: 34 / 28,
       fontWeight: FontWeight.w400,
       letterSpacing: -.3);
-  static const t2 = TextStyle(
+  static const _t2 = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 22)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -308,22 +333,22 @@ class F {
       height: 28 / 22,
       fontWeight: FontWeight.w400,
       letterSpacing: -.2);
-  static const head = TextStyle(
+  static const _head = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
       fontSize: 17,
       height: 24 / 17,
       fontWeight: FontWeight.w600,
       letterSpacing: -.2);
-  static const body = TextStyle(
+  static const _body = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
       fontSize: 15,
       height: 22 / 15,
       letterSpacing: -.1);
-  static const cap = TextStyle(
+  static const _cap = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13, height: 18 / 13);
-  static const over = TextStyle(
+  static const _over = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
       fontSize: 11,
@@ -333,7 +358,7 @@ class F {
 
   // Numerals — a parallel display ramp. Tabular, so a live value never jitters
   // its own layout as digits change.
-  static const n48 = TextStyle(
+  static const _n48 = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 48)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -342,7 +367,7 @@ class F {
       fontWeight: FontWeight.w300,
       letterSpacing: -1.2,
       fontFeatures: _tab);
-  static const n34 = TextStyle(
+  static const _n34 = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 34)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -351,7 +376,7 @@ class F {
       fontWeight: FontWeight.w300,
       letterSpacing: -.8,
       fontFeatures: _tab);
-  static const n24 = TextStyle(
+  static const _n24 = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 24)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -361,7 +386,7 @@ class F {
       letterSpacing: -.4,
       fontFeatures: _tab);
   /// Sukun's hero countdown numerals (light serif).
-  static const hero = TextStyle(
+  static const _hero = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 72)],
       fontFamily: _sf,
       fontFamilyFallback: _sfb,
@@ -371,25 +396,25 @@ class F {
       letterSpacing: -1.5,
       fontFeatures: _tab);
   /// The units beside the hero numerals (h, m).
-  static const heroUnit = TextStyle(
+  static const _heroUnit = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 30)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1,
       fontWeight: FontWeight.w300);
   /// Sukun's serif title (the Hijri date, card titles on the sky).
-  static const title = TextStyle(
+  static const _title = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 17)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 17, height: 22 / 17,
       fontWeight: FontWeight.w400);
   /// A prayer time in the strip.
-  static const time = TextStyle(
+  static const _time = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 16)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 16, height: 1.2,
       fontWeight: FontWeight.w400, fontFeatures: _tab);
   /// Small spaced capitals over a section (FAJR, LAST NIGHT).
-  static const eyebrow = TextStyle(
+  static const _eyebrow = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 14 / 11,
       fontWeight: FontWeight.w600, letterSpacing: 2.2);
-  static const n17 = TextStyle(
+  static const _n17 = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
       fontSize: 17,
@@ -397,6 +422,24 @@ class F {
       fontWeight: FontWeight.w600,
       letterSpacing: -.3,
       fontFeatures: _tab);
+
+  // Live: the chosen font and small-text size (Settings → Font).
+  static TextStyle get display => Typo.apply(_display);
+  static TextStyle get t1 => Typo.apply(_t1);
+  static TextStyle get t2 => Typo.apply(_t2);
+  static TextStyle get head => Typo.apply(_head);
+  static TextStyle get body => Typo.apply(_body);
+  static TextStyle get cap => Typo.apply(_cap);
+  static TextStyle get over => Typo.apply(_over);
+  static TextStyle get n48 => Typo.apply(_n48);
+  static TextStyle get n34 => Typo.apply(_n34);
+  static TextStyle get n24 => Typo.apply(_n24);
+  static TextStyle get hero => Typo.apply(_hero);
+  static TextStyle get heroUnit => Typo.apply(_heroUnit);
+  static TextStyle get title => Typo.apply(_title);
+  static TextStyle get time => Typo.apply(_time);
+  static TextStyle get eyebrow => Typo.apply(_eyebrow);
+  static TextStyle get n17 => Typo.apply(_n17);
 }
 
 /// ── SPACING ── 4pt base ───────────────────────────────────────────────────
@@ -779,128 +822,173 @@ class FO {
   static const _sf = 'Bodoni 72';
   static const _sfb = ['Sukun Serif', '.SF Pro Text', 'Manrope'];
   static const _tab = [FontFeature.tabularFigures()];
-  static const page = TextStyle(
+  static const _page = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 40)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 40, height: 46 / 40, letterSpacing: -.8);
-  static const pushed = TextStyle(
+  static const _pushed = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 30)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 36 / 30, letterSpacing: -.4);
-  static const section = TextStyle(
+  static const _section = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 22)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 22, height: 26 / 22);
-  static const giant = TextStyle(
+  static const _giant = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 144)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 168, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -7, fontFeatures: _tab);
-  static const big = TextStyle(
+  static const _big = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 112)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 112, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -4, fontFeatures: _tab);
-  static const large = TextStyle(
+  static const _large = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 56)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 56, height: 1.1,
       fontWeight: FontWeight.w300, letterSpacing: -1, fontFeatures: _tab);
-  static const mid = TextStyle(
+  static const _mid = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 40 / 34,
       letterSpacing: -.4, fontFeatures: _tab);
-  static const unit = TextStyle(
+  static const _unit = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 30)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 1);
-  static const ui = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope']);
+  static const _ui = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope']);
   /// Today, as drawn in FigCraft: the date line, the countdown unit, the
   /// prayer names and times, the Fajr card's title and time.
-  static const date = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _date = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600);
-  static const unitLg = TextStyle(
+  static const _unitLg = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 1);
   /// The h / m beside a two-part countdown (FigCraft: 28, italic, medium).
-  static const unitSm = TextStyle(
+  static const _unitSm = TextStyle(
       fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 28)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 28, height: 1,
       fontWeight: FontWeight.w500);
   /// A two-part countdown's numerals (FigCraft: 132).
-  static const giantSm = TextStyle(
+  static const _giantSm = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 132)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 132, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -6, fontFeatures: _tab);
-  static const railName = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _railName = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700);
-  static const railTime = TextStyle(
+  static const _railTime = TextStyle(
       fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 17)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 17, height: 22 / 17,
       fontWeight: FontWeight.w500, fontFeatures: _tab);
-  static const cardTitle = TextStyle(
+  static const _cardTitle = TextStyle(
       fontVariations: [FontVariation('wght', 500), FontVariation('opsz', 19)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 19, height: 24 / 19, fontWeight: FontWeight.w500);
-  static const cardTime = TextStyle(
+  static const _cardTime = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 30)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 30, height: 34 / 30, fontFeatures: _tab);
   // The FigCraft component scale.
-  static const rowValue = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _rowValue = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600);
-  static const rowSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _rowSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500);
-  static const cardHead = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _cardHead = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w700);
-  static const cardBody = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _cardBody = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12.5, height: 18 / 12.5, fontWeight: FontWeight.w500);
-  static const tileLabel = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _tileLabel = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12.5, height: 18 / 12.5, fontWeight: FontWeight.w700);
-  static const tileSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _tileSub = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 11.5, height: 16 / 11.5, fontWeight: FontWeight.w600);
-  static const unitBold = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _unitBold = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w700);
-  static const button = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _button = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 14.5, height: 20 / 14.5, fontWeight: FontWeight.w800);
-  static const buttonSoft = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _buttonSoft = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w800);
-  static const chip = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _chip = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w800);
-  static const chartTitle = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _chartTitle = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700);
-  static const axis = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _axis = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 10.5, height: 14 / 10.5, fontWeight: FontWeight.w700);
-  static const tile = TextStyle(
+  static const _tile = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 34)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 34, height: 40 / 34, fontFeatures: _tab);
-  static const ringValue = TextStyle(
+  static const _ringValue = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 26)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 26, height: 32 / 26, fontFeatures: _tab);
-  static const vital = TextStyle(
+  static const _vital = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 44)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 44, height: 50 / 44,
       fontWeight: FontWeight.w300, fontFeatures: _tab);
-  static const ring16 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _ring16 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 16, height: 20 / 16, fontWeight: FontWeight.w800);
-  static const watermark = TextStyle(
+  static const _watermark = TextStyle(
       fontVariations: [FontVariation('wght', 300), FontVariation('opsz', 144)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 190, height: 1.05,
       fontWeight: FontWeight.w300, letterSpacing: -6, fontFeatures: _tab);
-  static const heroTitle = TextStyle(
+  static const _heroTitle = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 24)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 24, height: 30 / 24);
-  static const mon = TextStyle(
+  static const _mon = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 36)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36);
-  static const amLg = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _amLg = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 18, height: 22 / 18, fontWeight: FontWeight.w800);
-  static const startTitle = TextStyle(
+  static const _startTitle = TextStyle(
       fontVariations: [FontVariation('wght', 400), FontVariation('opsz', 36)],
       fontFamily: _sf, fontFamilyFallback: _sfb, fontSize: 36, height: 42 / 36);
-  static const small = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _small = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w600);
-  static const tiny11 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
+  static const _tiny11 = TextStyle(fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'],
       fontSize: 11, height: 14 / 11, fontWeight: FontWeight.w700);
-  static const tiny = TextStyle(
+  static const _tiny = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 10.5,
       height: 14 / 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
   /// The stone labels under the Today rings (FigCraft: 9 pt, heavy, spaced).
-  static const micro = TextStyle(
+  static const _micro = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 9,
       height: 12 / 9, fontWeight: FontWeight.w800, letterSpacing: 1.4);
-  static const tab = TextStyle(
+  static const _tabLabel = TextStyle(
       fontFamily: '.SF Pro Text', fontFamilyFallback: ['Manrope'], fontSize: 10.5,
       height: 14 / 10.5, fontWeight: FontWeight.w600);
+
+  // Live: the chosen font and small-text size (Settings → Font).
+  static TextStyle get page => Typo.apply(_page);
+  static TextStyle get pushed => Typo.apply(_pushed);
+  static TextStyle get section => Typo.apply(_section);
+  static TextStyle get giant => Typo.apply(_giant);
+  static TextStyle get big => Typo.apply(_big);
+  static TextStyle get large => Typo.apply(_large);
+  static TextStyle get mid => Typo.apply(_mid);
+  static TextStyle get unit => Typo.apply(_unit);
+  static TextStyle get ui => Typo.apply(_ui);
+  static TextStyle get date => Typo.apply(_date);
+  static TextStyle get unitLg => Typo.apply(_unitLg);
+  static TextStyle get unitSm => Typo.apply(_unitSm);
+  static TextStyle get giantSm => Typo.apply(_giantSm);
+  static TextStyle get railName => Typo.apply(_railName);
+  static TextStyle get railTime => Typo.apply(_railTime);
+  static TextStyle get cardTitle => Typo.apply(_cardTitle);
+  static TextStyle get cardTime => Typo.apply(_cardTime);
+  static TextStyle get rowValue => Typo.apply(_rowValue);
+  static TextStyle get rowSub => Typo.apply(_rowSub);
+  static TextStyle get cardHead => Typo.apply(_cardHead);
+  static TextStyle get cardBody => Typo.apply(_cardBody);
+  static TextStyle get tileLabel => Typo.apply(_tileLabel);
+  static TextStyle get tileSub => Typo.apply(_tileSub);
+  static TextStyle get unitBold => Typo.apply(_unitBold);
+  static TextStyle get button => Typo.apply(_button);
+  static TextStyle get buttonSoft => Typo.apply(_buttonSoft);
+  static TextStyle get chip => Typo.apply(_chip);
+  static TextStyle get chartTitle => Typo.apply(_chartTitle);
+  static TextStyle get axis => Typo.apply(_axis);
+  static TextStyle get tile => Typo.apply(_tile);
+  static TextStyle get ringValue => Typo.apply(_ringValue);
+  static TextStyle get vital => Typo.apply(_vital);
+  static TextStyle get ring16 => Typo.apply(_ring16);
+  static TextStyle get watermark => Typo.apply(_watermark);
+  static TextStyle get heroTitle => Typo.apply(_heroTitle);
+  static TextStyle get mon => Typo.apply(_mon);
+  static TextStyle get amLg => Typo.apply(_amLg);
+  static TextStyle get startTitle => Typo.apply(_startTitle);
+  static TextStyle get small => Typo.apply(_small);
+  static TextStyle get tiny11 => Typo.apply(_tiny11);
+  static TextStyle get tiny => Typo.apply(_tiny);
+  static TextStyle get micro => Typo.apply(_micro);
+  static TextStyle get tab => Typo.apply(_tabLabel);
 }

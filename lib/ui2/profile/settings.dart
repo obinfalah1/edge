@@ -1,6 +1,7 @@
 import '../../l10n/display_text.dart';
 import '../../notify/prayer_notifications.dart' show PrayerNote, PrayerNoteSettings, TestNote, sendTestNotification;
 import '../sukun/sky_size.dart';
+import '../sukun/typo_settings.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
 //
@@ -947,6 +948,22 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsUnitsRowTitle ?? 'Units',
                       value: units, onTap: onCycleUnits),
                   // No Appearance row: the app follows the time of day.
+                  // The display font and the small-text size (owner, 2026-11-30).
+                  ValueListenableBuilder(
+                    valueListenable: typoChanged,
+                    builder: (c, _, _) => SetRow(LucideIcons.type, C.champagneDeep, 'Font',
+                        sub: 'Titles and numbers',
+                        value: Typo.serif,
+                        onTap: () => _pickFont(c)),
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: typoChanged,
+                    builder: (c, _, _) => SetRow(LucideIcons.aLargeSmall, C.champagneDeep, 'Text size',
+                        sub: 'Small text only; the big numbers stay as they are',
+                        value: smallScaleLabel(Typo.smallScale),
+                        onTap: () => setSmallScale(
+                            Typo.scales[(Typo.scales.indexOf(Typo.smallScale) + 1) % Typo.scales.length])),
+                  ),
                   // Full moon, or tonight's real phase (owner, 2026-11-30).
                   ValueListenableBuilder(
                     valueListenable: moonPhaseShown,
@@ -2367,4 +2384,48 @@ Future<void> _pickTestNotification(BuildContext c) async {
       content: Text(ok
           ? '${pick.label} test on its way, in 5 seconds.'
           : 'Notifications are off for this app in iPhone Settings.')));
+}
+
+
+/// The font picker: each name in its own face.
+Future<void> _pickFont(BuildContext c) async {
+  final pick = await showModalBottomSheet<String>(
+    context: c,
+    isScrollControlled: true,
+    sheetAnimationStyle: sheetMotion(c),
+    backgroundColor: P.of(c).card,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl))),
+    builder: (s) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(s).height * .8),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(S.x4, S.x5, S.x4, S.x3),
+          children: [
+            Text('Font', style: F.head.copyWith(color: P.of(s).ink)),
+            const SizedBox(height: S.x1),
+            Text('For titles and numbers. The small text keeps the iPhone font.',
+                style: F.cap.copyWith(color: P.of(s).ink2)),
+            const SizedBox(height: S.x3),
+            for (final f in Typo.fonts)
+              Pressable(
+                onTap: () => Navigator.of(s).pop(f),
+                semanticLabel: f,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: S.x2),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text('$f  ·  Fajr 5:24',
+                          style: FO.section.copyWith(fontFamily: f, color: P.of(s).ink)),
+                    ),
+                    if (f == Typo.serif) Icon(LucideIcons.check, color: C.champagneDeep),
+                  ]),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (pick != null) setFont(pick);
 }
