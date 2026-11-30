@@ -635,6 +635,9 @@ class O {
   static const sunLowTop = Color(0xFFFFD36B);
   static const sunLowMid = Color(0xFFFFA23A);
   static const sunLowFoot = Color(0xFFFF6A1F);
+  // The original Sukun's sleep pills: soft sage, lit from above.
+  static const sageTop = Color(0xFFC6D6C4);
+  static const sageBottom = Color(0xFF7F9A86);
   static const cloudRose = Color(0xFFE59A9A);
   // A real sunset over the sea, top to bottom.
   static const duskZenith = Color(0xFF1E2A5A);

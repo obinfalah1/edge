@@ -29,7 +29,7 @@ import '../../l10n/date_text.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui show TextDirection, ImageFilter;
+import 'dart:ui' as ui show TextDirection;
 
 import 'package:clock/clock.dart' as pc;
 import 'package:flutter/material.dart';
@@ -1521,32 +1521,6 @@ _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
               : (l?.homeGapNoReason ?? 'No reason recorded.')));
 }
 
-/// The scored night split by stage, in the hypnogram's own colours — or null
-/// when the night is one solid arc (stage totals absent) or not a night.
-List<RingArc>? _stageArcs(_RingState r, P p) {
-  final arcs = r.arcs;
-  if (arcs == null || arcs.every((a) => a.kind == SleepArcKind.solid)) {
-    return null;
-  }
-  final cols = Hypnogram.cols(p);
-  return [
-    for (final a in arcs)
-      RingArc(
-          // A provisional night is a figure that can still move, so its stage
-          // arcs wear the same muted ink as the solid provisional arc and as
-          // the recovery ring in the same state. The FRACTIONS are the night's
-          // own and stay put: only the colour says "not settled yet".
-          r.provisional
-              ? p.ink3
-              : cols[switch (a.kind) {
-                  SleepArcKind.deep => SleepStage.deep,
-                  SleepArcKind.rem => SleepStage.rem,
-                  SleepArcKind.light => SleepStage.light,
-                  _ => SleepStage.awake,
-                }]!,
-          a.fraction),
-  ];
-}
 
 /// The dial itself. An empty [frac] draws the track and nothing else — which is
 /// exactly what [Ring] already does with a zero sweep.

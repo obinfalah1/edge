@@ -971,171 +971,219 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     ];
   }
 
-  /// The simple page (owner, 2026-11-30: simple and beautiful): the night as
-  /// an arc from the moon at bedtime to the sun at waking, coloured by stage
-  /// in time order, the total in the middle, one sentence against the need,
-  /// and three glowing stones for Deep, REM and Light. Every figure is one the
+  /// The simple page, after the original Sukun night page (owner,
+  /// 2026-11-30): no cards, the night laid straight on the sky. The total in
+  /// Bodoni, the night as soft sage pills with the Fajr pin, four facts, then
+  /// the resting heart rate with the night's own line. Every figure is one the
   /// full details print.
   Widget _simple(BuildContext c, P p, SleepData d, Map<String, dynamic> n) {
     final l = AppLocalizations.of(c);
     final tst = (n['duration_min'] as num?)?.toDouble();
-    final from = clockOfTs(n['onset_ts'] as num?);
-    final to = clockOfTs(n['wake_ts'] as num?);
     final need = d.need.value;
-    final target = need ?? 480.0;
     final mins = tst?.round();
-
-    // The night in time order, from the stager's own hypnogram.
     final onset = (n['onset_ts'] as num?)?.toDouble();
     final wake = (n['wake_ts'] as num?)?.toDouble();
-    final runs = <(double, double, SleepStage)>[];
+    final awake = (n['awake_min'] as num?)?.toDouble();
+    final inBed = (n['in_bed_min'] as num?)?.toDouble();
+    final gold = p.on(C.champagne);
+
+    // The night as runs of sleep and waking, from the stager's hypnogram.
+    final runs = <(double, double, bool)>[]; // start, end (0..1), awake
     if (onset != null && wake != null && wake > onset && n['hypnogram'] is List) {
       final seg = (n['hypnogram'] as List).whereType<Map>().toList();
       for (var i = 0; i + 1 < seg.length; i++) {
-        final st = switch (seg[i]['stage']) {
-          'deep' => SleepStage.deep,
-          'rem' => SleepStage.rem,
-          'light' => SleepStage.light,
-          'awake' => SleepStage.awake,
-          _ => null,
-        };
         final a = (seg[i]['t'] as num?)?.toDouble(), b = (seg[i + 1]['t'] as num?)?.toDouble();
-        if (st == null || a == null || b == null || b <= a) continue;
-        runs.add((((a - onset) / (wake - onset)).clamp(0.0, 1.0), ((b - onset) / (wake - onset)).clamp(0.0, 1.0), st));
+        if (a == null || b == null || b <= a) continue;
+        final up = seg[i]['stage'] == 'awake';
+        final fa = ((a - onset) / (wake - onset)).clamp(0.0, 1.0), fb = ((b - onset) / (wake - onset)).clamp(0.0, 1.0);
+        if (runs.isNotEmpty && runs.last.$3 == up) {
+          runs[runs.length - 1] = (runs.last.$1, fb, up);
+        } else {
+          runs.add((fa, fb, up));
+        }
       }
     }
-    // Minutes per stage: stored minutes, else summed from the runs.
-    double? m(String k) => (n[k] as num?)?.toDouble();
-    final per = <SleepStage, double>{
-      SleepStage.deep: ?m('deep_min'),
-      SleepStage.rem: ?m('rem_min'),
-      SleepStage.light: ?m('light_min'),
-      SleepStage.awake: ?m('awake_min'),
-    };
-    if (per.isEmpty && onset != null && wake != null) {
-      for (final (a, b, st) in runs) {
-        per[st] = (per[st] ?? 0) + (b - a) * (wake - onset) / 60;
+    final fajr = _fajrFrac(n);
+
+    // Clock ticks every two hours inside the night.
+    final ticks = <(double, String)>[];
+    if (onset != null && wake != null && wake > onset) {
+      final start = DateTime.fromMillisecondsSinceEpoch((onset * 1000).round());
+      var t = DateTime(start.year, start.month, start.day, start.hour + 1);
+      while (t.millisecondsSinceEpoch / 1000 < wake) {
+        if (t.hour.isEven) {
+          final f = (t.millisecondsSinceEpoch / 1000 - onset) / (wake - onset);
+          if (f > .04 && f < .96) ticks.add((f, '${t.hour % 12 == 0 ? 12 : t.hour % 12}:00'));
+        }
+        t = DateTime(t.year, t.month, t.day, t.hour + 1);
       }
     }
-    final asleep = [SleepStage.deep, SleepStage.rem, SleepStage.light].fold<double>(0, (t, st) => t + (per[st] ?? 0));
-    final totals = _stageTotals(n);
 
-    String? verdict;
-    if (tst != null) {
-      final gap = target - tst;
-      final against = need == null ? '8 hours' : 'your ${hm(need)} need';
-      verdict = gap > 15
-          ? '${hm(gap)} short of $against'
-          : gap < -15
-              ? '${hm(-gap)} more than $against'
-              : 'Right on $against';
-    }
-
-    final arc = LayoutBuilder(builder: (c, box) {
-      final w = box.maxWidth;
-      final h = w * .56;
-      return SizedBox(
-        width: w,
-        height: h + 34,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned(
-            left: 0, right: 0, top: 0, height: h,
-            child: CustomPaint(painter: _NightArcPainter(runs, p.dark ? O.star : p.ink)),
-          ),
-          // The total, inside the arc.
-          Positioned(
-            left: 0, right: 0, top: h * .38,
-            child: Column(children: [
-              if (mins != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text('${mins ~/ 60}', style: FO.large.copyWith(color: p.ink)),
-                      Padding(padding: const EdgeInsets.only(left: 2, right: S.x2),
-                          child: Text('h', style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .5)))),
-                      Text((mins % 60).toString().padLeft(2, '0'), style: FO.large.copyWith(color: p.ink)),
-                      Padding(padding: const EdgeInsets.only(left: 2),
-                          child: Text('m', style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .5)))),
-                    ],
-                  ),
-                ),
-              Text((l?.sleepDetailTotalSleep ?? 'Total sleep').toUpperCase(),
-                  style: F.eyebrow.copyWith(color: p.on(C.blue), fontWeight: FontWeight.w700)),
+    Widget fact(String label, String value, {String? suffix}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: F.cap.copyWith(color: p.ink2)),
+            const SizedBox(height: 2),
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic, children: [
+              Text(value, style: FO.cardTime.copyWith(color: p.ink)),
+              if (suffix != null)
+                Padding(padding: const EdgeInsets.only(left: 2),
+                    child: Text(suffix, style: FO.micro.copyWith(color: p.ink2))),
             ]),
-          ),
-          // The moon where the night began, the sun where it ended.
-          Positioned(
-            left: 0, top: h - 6,
-            child: _ArcEnd(LucideIcons.moon, from, C.indigo, start: true),
-          ),
-          Positioned(
-            right: 0, top: h - 6,
-            child: _ArcEnd(LucideIcons.sun, to, C.champagne, start: false),
-          ),
-        ]),
-      );
-    });
-
-    Widget stone(SleepStage st) {
-      final v = per[st];
-      final share = (v == null || asleep <= 0) ? 0.0 : (v / asleep).clamp(0.0, 1.0);
-      final col = Hypnogram.pigment[st]!;
-      return Expanded(
-        child: Column(children: [
-          GlowRing(
-            value: share,
-            color: col,
-            size: 64,
-            thick: .14,
-            // A stage is an estimate shown as a range, never a count: the
-            // ring's fill is the night's share, the figure sits under it.
-            child: Icon(
-                switch (st) {
-                  SleepStage.deep => LucideIcons.waves,
-                  SleepStage.rem => LucideIcons.eye,
-                  SleepStage.light => LucideIcons.cloud,
-                  SleepStage.awake => LucideIcons.sunrise,
-                },
-                size: 20,
-                color: p.on(col)),
-          ),
-          const SizedBox(height: S.x2),
-          Text(st.label(l).toUpperCase(), style: FO.micro.copyWith(color: p.on(col))),
-          if (totals[st] case final t?)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(t, textAlign: TextAlign.center, style: FO.rowSub.copyWith(color: p.ink2)),
-            ),
-        ]),
-      );
+          ],
+        );
+    (String, String?) clock(double? ts) {
+      if (ts == null) return ('', null);
+      final t = DateTime.fromMillisecondsSinceEpoch((ts * 1000).round());
+      final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+      return ('$h:${t.minute.toString().padLeft(2, '0')}', t.hour < 12 ? 'AM' : 'PM');
     }
+    final (fellAt, fellAp) = clock(onset);
+    final (wokeAt, wokeAp) = clock(wake);
+
+    // Resting heart rate: the night's lowest, with its average and line.
+    final noc = n['nocturnal'];
+    final low = noc is Map ? (noc['sleeping_hr_min'] as num?)?.toDouble() : null;
+    final avg = noc is Map ? (noc['sleeping_hr_avg'] as num?)?.toDouble() : null;
+    final hr = <(double, double)>[];
+    if (onset != null && wake != null && wake > onset && d.timeline['hr'] is List) {
+      for (final e in d.timeline['hr'] as List) {
+        if (e is Map && e['t'] is num && e['v'] is num) {
+          final f = (((e['t'] as num) - onset) / (wake - onset)).toDouble();
+          if (f >= 0 && f <= 1) hr.add((f, (e['v'] as num).toDouble()));
+        }
+      }
+    }
+    final rest = low ?? (hr.isEmpty ? null : hr.map((e) => e.$2).reduce(math.min));
+
+    final hairline = Container(height: 1, color: p.ink.withValues(alpha: .12));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: S.x1),
-      child: Column(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: S.x4),
-        arc,
-        if (verdict != null) ...[
-          const SizedBox(height: S.x3),
-          Text(verdict, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
-          if ((per[SleepStage.awake] ?? 0) > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: S.x1),
-              child: Text('Awake ${hm(per[SleepStage.awake]!)} in the night',
-                  textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink2)),
+        Text(d.isLatestNight ? 'LAST NIGHT' : (l?.sleepDetailTotalSleep ?? 'Total sleep').toUpperCase(),
+            style: F.eyebrow.copyWith(color: gold, fontWeight: FontWeight.w700)),
+        if (mins != null)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
+                Padding(padding: const EdgeInsets.only(left: 4, right: S.x3),
+                    child: Text('h', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .55)))),
+                Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
+                Padding(padding: const EdgeInsets.only(left: 4),
+                    child: Text('m', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .55)))),
+              ],
             ),
+          ),
+        Text(
+            tst == null
+                ? 'asleep'
+                : need == null
+                    ? 'asleep'
+                    : (need - tst > 15
+                        ? 'asleep · ${hm(need - tst)} under your need'
+                        : 'asleep · your need met'),
+            style: F.body.copyWith(color: p.ink2)),
+
+        if (runs.isNotEmpty) ...[
+          const SizedBox(height: S.x8),
+          SizedBox(
+            height: 92,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _NightPillsPainter(runs, fajr?.$1, p.ink, O.sageTop, O.sageBottom, gold),
+              child: fajr == null
+                  ? null
+                  : LayoutBuilder(builder: (c, box) => Stack(clipBehavior: Clip.none, children: [
+                        Positioned(
+                          left: (fajr.$1 * box.maxWidth - 30).clamp(0.0, box.maxWidth - 60),
+                          width: 60,
+                          top: 0,
+                          child: Text('Fajr', textAlign: TextAlign.center,
+                              style: FO.tiny11.copyWith(color: gold, fontWeight: FontWeight.w800)),
+                        ),
+                      ])),
+            ),
+          ),
+          LayoutBuilder(builder: (c, box) => SizedBox(
+                height: 18,
+                child: Stack(children: [
+                  for (final (f, t) in ticks)
+                    Positioned(
+                      left: (f * box.maxWidth - 20).clamp(0.0, box.maxWidth - 40),
+                      width: 40,
+                      child: Text(t, textAlign: TextAlign.center, style: F.cap.copyWith(color: p.ink3)),
+                    ),
+                ]),
+              )),
         ],
-        if (per.isNotEmpty) ...[
+
+        const SizedBox(height: S.x6),
+        // Four facts in one even row, as the original; at very large text
+        // they wrap instead.
+        Builder(builder: (c) {
+          final facts = [
+            if (fellAt.isNotEmpty) fact('Fell asleep', fellAt, suffix: fellAp),
+            if (wokeAt.isNotEmpty) fact('Woke up', wokeAt, suffix: wokeAp),
+            if (awake != null) fact('Awake', hm(awake)),
+            if (inBed != null) fact('In bed', hm(inBed)),
+          ];
+          if (bigText(c)) {
+            return Wrap(spacing: S.x6, runSpacing: S.x4, children: [
+              for (final f in facts) FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: f),
+            ]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final f in facts)
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: f)),
+          ]);
+        }),
+
+        if (rest != null) ...[
           const SizedBox(height: S.x6),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            stone(SleepStage.deep),
-            stone(SleepStage.rem),
-            stone(SleepStage.light),
-          ]),
+          hairline,
+          const SizedBox(height: S.x6),
+          Text('RESTING HEART RATE', style: F.eyebrow.copyWith(color: gold, fontWeight: FontWeight.w700)),
+          const SizedBox(height: S.x2),
+          Builder(builder: (c) {
+            final value = Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('${rest.round()}', style: FO.large.copyWith(color: p.ink)),
+              Padding(padding: const EdgeInsets.only(left: 4, bottom: 8),
+                  child: Text('bpm', style: FO.unitSm.copyWith(color: p.ink.withValues(alpha: .55)))),
+            ]);
+            final average = avg == null
+                ? null
+                : Column(crossAxisAlignment: bigText(c) ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
+                    Text('Overnight average', style: F.cap.copyWith(color: p.ink2)),
+                    Text('${avg.round()} bpm', style: FO.rowValue.copyWith(color: p.ink)),
+                  ]);
+            if (bigText(c)) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value),
+                ?average,
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              value,
+              const Spacer(),
+              if (average != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: average),
+            ]);
+          }),
+          if (hr.length > 2) ...[
+            const SizedBox(height: S.x3),
+            SizedBox(
+              height: 120,
+              child: CustomPaint(size: Size.infinite, painter: _HrLinePainter(hr, rest, p.ink, p.ink3)),
+            ),
+          ],
         ],
       ]),
     );
@@ -3147,55 +3195,81 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// One end of the night arc: the moon at bedtime or the sun at waking, with
-/// its clock time under it.
-class _ArcEnd extends StatelessWidget {
-  final IconData icon;
-  final String time;
-  final Color color;
-  final bool start;
-  const _ArcEnd(this.icon, this.time, this.color, {required this.start});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Column(crossAxisAlignment: start ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
-      Icon(icon, size: 16, color: p.on(color)),
-      const SizedBox(height: 2),
-      Text(time, style: FO.rowValue.copyWith(color: p.ink)),
-    ]);
-  }
-}
-
-/// The night as a half circle: bedtime on the left, waking on the right, each
-/// stretch drawn in its stage's colour over a faint track, with a soft glow.
-class _NightArcPainter extends CustomPainter {
-  final List<(double, double, SleepStage)> runs;
-  final Color trackInk;
-  _NightArcPainter(this.runs, this.trackInk);
+/// The night as the original Sukun drew it: soft sage pills for each stretch
+/// of sleep, hatched gaps where the wearer woke, and a gold pin at Fajr.
+class _NightPillsPainter extends CustomPainter {
+  final List<(double, double, bool)> runs;
+  final double? fajr;
+  final Color ink, top, bottom, gold;
+  _NightPillsPainter(this.runs, this.fajr, this.ink, this.top, this.bottom, this.gold);
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 12.0;
-    final r = math.min(size.width / 2 - stroke, size.height - stroke);
-    final center = Offset(size.width / 2, size.height - stroke / 2);
-    final rect = Rect.fromCircle(center: center, radius: r);
-    canvas.drawArc(rect, math.pi, math.pi, false,
-        Paint()..style = PaintingStyle.stroke..strokeWidth = stroke..strokeCap = StrokeCap.round
-          ..color = trackInk.withValues(alpha: .10));
-    for (final blur in [true, false]) {
-      for (final (a, b, st) in runs) {
-        final col = Hypnogram.pigment[st]!;
-        canvas.drawArc(rect, math.pi + math.pi * a, math.pi * (b - a) + .004, false,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = stroke
-              ..color = blur ? col.withValues(alpha: .45) : col
-              ..maskFilter = blur ? const MaskFilter.blur(BlurStyle.normal, 6) : null);
+    const h = 40.0;
+    final y = size.height - h - 8;
+    // The night's line, under the pills.
+    canvas.drawLine(Offset(0, y + h / 2), Offset(size.width, y + h / 2),
+        Paint()..color = ink.withValues(alpha: .25)..strokeWidth = 1);
+    for (final (a, b, up) in runs) {
+      final r = Rect.fromLTRB(a * size.width + 1.5, y, b * size.width - 1.5, y + h);
+      if (r.width <= 0) continue;
+      if (up) {
+        // Waking: a few fine hatch strokes, no fill.
+        canvas.save();
+        canvas.clipRect(r);
+        final hp = Paint()..color = ink.withValues(alpha: .22)..strokeWidth = 1;
+        for (var x = r.left - h; x < r.right; x += 4) {
+          canvas.drawLine(Offset(x, r.bottom), Offset(x + h, r.top), hp);
+        }
+        canvas.restore();
+        continue;
       }
+      final rr = RRect.fromRectAndRadius(r, Radius.circular(math.min(12, r.width / 2)));
+      canvas.drawRRect(rr, Paint()..shader = LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom],
+          ).createShader(r));
+    }
+    if (fajr case final f?) {
+      final x = f * size.width;
+      canvas.drawLine(Offset(x, 22), Offset(x, y + h + 4), Paint()..color = gold.withValues(alpha: .8)..strokeWidth = 1.2);
+      canvas.drawCircle(Offset(x, 24), 5, Paint()..color = gold.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(Offset(x, 24), 4, Paint()..color = gold);
     }
   }
 
   @override
-  bool shouldRepaint(_NightArcPainter o) => o.runs != runs || o.trackInk != trackInk;
+  bool shouldRepaint(_NightPillsPainter o) => o.runs != runs || o.fajr != fajr || o.ink != ink;
+}
+
+/// The night's heart rate as one softly glowing line, with the resting value
+/// dotted across it.
+class _HrLinePainter extends CustomPainter {
+  final List<(double, double)> pts;
+  final double rest;
+  final Color ink, faint;
+  _HrLinePainter(this.pts, this.rest, this.ink, this.faint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = math.min(rest, pts.map((e) => e.$2).reduce(math.min)) - 2;
+    final hi = pts.map((e) => e.$2).reduce(math.max) + 2;
+    double yOf(double v) => size.height - 14 - (v - lo) / (hi - lo) * (size.height - 24);
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final o = Offset(pts[i].$1 * size.width, yOf(pts[i].$2));
+      i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+    }
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = ink.withValues(alpha: .25)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = ink.withValues(alpha: .85)
+      ..strokeJoin = StrokeJoin.round);
+    // The resting value, dotted.
+    final ry = yOf(rest);
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawLine(Offset(x, ry), Offset(x + 2, ry), Paint()..color = faint..strokeWidth = 1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HrLinePainter o) => o.pts != pts || o.rest != rest || o.ink != ink;
 }
