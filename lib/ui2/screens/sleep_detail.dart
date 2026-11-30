@@ -3686,9 +3686,10 @@ class _BreathPainter extends CustomPainter implements GuideDecoration {
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(-size.width, -size.height, size.width * 2, horizon));
     final k = SleepDetail.debugSkyScale;
-    glow(sun, (112 + 18 * b) * k, halo, .30 + .18 * b);
-    glow(sun, (60 + 8 * b) * k, core, .55 + .2 * b);
-    canvas.drawCircle(sun, 34 * k, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 34 * k)));
+    // The same size as the moon (110 pt across), glow to match (owner).
+    glow(sun, (165 + 22 * b) * k, halo, .30 + .18 * b);
+    glow(sun, (92 + 10 * b) * k, core, .55 + .2 * b);
+    canvas.drawCircle(sun, 55 * k, Paint()..shader = RadialGradient(colors: [C.white, core]).createShader(Rect.fromCircle(center: sun, radius: 55 * k)));
     canvas.restore();
     // The horizon line, brighter right under the sun.
     canvas.drawLine(Offset(size.width * .12, horizon), Offset(size.width * .88, horizon),
