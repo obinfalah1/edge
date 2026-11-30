@@ -839,6 +839,24 @@ class _SukunSeaState extends State<SukunSea> with SingleTickerProviderStateMixin
       );
 }
 
+/// One fleck of light or shadow on the water, placed once and reused.
+class _Fleck {
+  final double u, x, len, speed, phase, off;
+  final bool dark;
+  const _Fleck(this.u, this.x, this.len, this.speed, this.phase, this.off, this.dark);
+}
+
+List<_Fleck> _flecks(int seed, int n) {
+  final r = math.Random(seed);
+  return List.generate(
+      n,
+      (_) => _Fleck(r.nextDouble(), r.nextDouble(), .5 + r.nextDouble(), r.nextDouble() - .5,
+          r.nextDouble() * math.pi * 2, r.nextDouble() + r.nextDouble() - 1, r.nextDouble() < .45));
+}
+
+final _ripples = _flecks(11, 460);
+final _sparks = _flecks(23, 120);
+
 class _SeaPainter extends CustomPainter {
   final SkyState sky;
   final double glintX;
@@ -849,61 +867,82 @@ class _SeaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final time = t.value;
+    final w = size.width;
     final (top, deep) = seaColors(sky);
-    final band = math.min(size.height, 160.0);
-    final r = Rect.fromLTWH(0, 0, size.width, size.height);
+    final band = math.min(size.height, 220.0);
+    final r = Offset.zero & size;
+    // Water is brightest at the horizon, where it mirrors the sky, and
+    // darkens toward the viewer.
     canvas.drawRect(
         r,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [top, deep],
-            stops: [0, band / size.height],
+            colors: [top, Color.lerp(top, deep, .65)!, deep],
+            stops: [0, band * .35 / size.height, band / size.height],
           ).createShader(r));
+    // Haze where sea meets sky.
+    canvas.drawRect(
+        Rect.fromLTWH(0, 0, w, 6),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [sky.colors.horizon.withValues(alpha: sky.isNight ? .25 : .55), sky.colors.horizon.withValues(alpha: 0)],
+          ).createShader(Rect.fromLTWH(0, 0, w, 6)));
 
-    // Wave lines: tight near the horizon, wider and stronger toward the viewer.
-    final crest = sky.isNight ? SkyModel.lightInk : C.white;
-    for (var i = 0; i < 16; i++) {
-      final y = 3 + math.pow(i, 1.55) * 5.2;
-      if (y > band) break;
-      final amp = 0.5 + i * 0.22;
-      final len = 22.0 + i * 9;
-      final speed = (0.22 + i * 0.02) * (i.isEven ? 1 : -1);
-      final phase = time * speed + i * 1.7;
-      final path = Path();
-      for (var x = 0.0; x <= size.width; x += 4) {
-        final yy = y + math.sin(x / len * 2 * math.pi + phase) * amp;
-        x == 0 ? path.moveTo(x, yy) : path.lineTo(x, yy);
-      }
-      final a = (sky.isNight ? .12 : .24) * (1 - i / 22);
-      canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = .7 + i * .05
-            ..color = crest.withValues(alpha: a));
+    // Ripples: small and packed at the horizon, longer and looser up close.
+    final lit = Color.lerp(sky.colors.horizon, C.white, sky.isNight ? .1 : .45)!;
+    final shade = Color.lerp(deep, O.ink0, .5)!;
+    final pt = Paint()..strokeCap = StrokeCap.round;
+    for (final f in _ripples) {
+      final depth = f.u * f.u;
+      final s = .12 + depth;
+      final len = (3 + 30 * s) * f.len;
+      final y = 1 + depth * band + math.sin(time * .8 + f.phase) * .5 * s;
+      final span = w + len * 2;
+      final x = ((f.x * span + time * f.speed * 7 * s) % span + span) % span - len;
+      final shimmer = .5 + .5 * math.sin(time * (.5 + f.len * .6) + f.phase);
+      pt
+        ..strokeWidth = .45 + 1.5 * s
+        ..color = f.dark
+            ? shade.withValues(alpha: .34 * shimmer * (.5 + .5 * s))
+            : lit.withValues(alpha: (sky.isNight ? .10 : .22) * shimmer * (.6 + .4 * s));
+      canvas.drawLine(Offset(x, y), Offset(x + len, y), pt);
     }
 
-    // The glint: short bright strokes under the body, breaking up as they near.
-    if (glint) {
-      final warm = !sky.isNight;
-      final col = warm ? O.sunGlint : O.pearl;
-      for (var j = 0; j < 20; j++) {
-        final y = 2.0 + j * 4.5;
-        if (y > band) break;
-        final flick = .55 + .45 * math.sin(time * 1.6 + j * 1.9);
-        final half = (6 + j * 1.8) * (.55 + .45 * math.sin(time * .9 + j * 2.3));
-        final dx = math.sin(time * .7 + j) * 2.5;
-        final a = (1 - j / 20) * (warm ? .8 : .55) * flick;
-        canvas.drawLine(
-            Offset(glintX - half + dx, y),
-            Offset(glintX + half + dx, y),
-            Paint()
-              ..strokeWidth = 2.0
-              ..strokeCap = StrokeCap.round
-              ..color = col.withValues(alpha: a));
-      }
+    if (!glint) return;
+    // The path of light under the sun or moon: a soft column, then sparkles
+    // that break apart and widen as they come toward the viewer.
+    final warm = !sky.isNight;
+    final col = warm ? O.sunGlint : O.pearl;
+    canvas.save();
+    canvas.translate(glintX, band * .32);
+    canvas.scale(1, 3.2);
+    canvas.drawCircle(
+        Offset.zero,
+        band * .11,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(colors: [col.withValues(alpha: warm ? .16 : .12), col.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: Offset.zero, radius: band * .11)));
+    canvas.restore();
+    final sp = Paint()
+      ..strokeCap = StrokeCap.round
+      ..blendMode = BlendMode.plus;
+    for (final f in _sparks) {
+      final depth = f.u * f.u;
+      final spread = 4 + 34 * depth;
+      final x = glintX + f.off * spread + math.sin(time * .6 + f.phase) * 1.5 * (.3 + depth);
+      final y = 1 + depth * band * .9;
+      final len = (2 + 14 * depth) * f.len;
+      final on = math.pow(math.max(0, math.sin(time * (1.4 + f.len) + f.phase)), 3).toDouble();
+      final fade = 1 - f.off.abs() * .8;
+      sp
+        ..strokeWidth = .6 + 1.4 * depth
+        ..color = col.withValues(alpha: (warm ? .95 : .7) * on * fade * (1 - depth * .4));
+      canvas.drawLine(Offset(x - len / 2, y), Offset(x + len / 2, y), sp);
     }
   }
 
