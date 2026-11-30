@@ -36,6 +36,7 @@ import '../../models/metric.dart';
 import '../profile/devices.dart' show DeviceFilter;
 import '../ui2.dart';
 import '../../sky/sky_clock.dart';
+import '../sukun/sukun_home.dart' show skyDrift;
 import '../../sky/sky_model.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
@@ -541,6 +542,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       final l = AppLocalizations.of(c);
       return SwipeSides(
         key: const ValueKey('sleep-days'),
+        mirror: skyDrift,
         onEarlier: older == null ? null : () => _goDay(older),
         onLater: newer == null ? null : () => _goDay(newer),
         earlierLabel: l?.metricDetailPreviousDay ?? 'Previous day',
@@ -931,24 +933,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ] else
         // A swipe to another night glides: the new night comes in from the
         // side the finger went toward while the old one fades away.
-        AnimatedSwitcher(
-          duration: motion(c, Motion.page),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
-          transitionBuilder: (child, anim) {
-            // The glide itself is the swipe's (SwipeSides); when the new
-            // night's numbers arrive they cross-fade in.
-            return FadeTransition(opacity: anim, child: child);
-          },
-          child: Column(
-            key: ValueKey(d.day),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ..._dateLine(c, _day ?? d.day, d.days),
-              _simple(c, p, d, n),
-            ],
-          ),
+        // The same widgets carry from night to night so their numbers can
+        // count and the chart can draw itself in (owner: no hard swap).
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ..._dateLine(c, _day ?? d.day, d.days),
+            _simple(c, p, d, n),
+          ],
         ),
     ]);
   }
@@ -1124,8 +1116,21 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final avg = noc is Map ? (noc['sleeping_hr_avg'] as num?)?.toDouble() : null;
     final deep = _stageTotals(n)[SleepStage.deep];
 
-    Widget quiet(String label, String value) => Column(children: [
-          Text(value, textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
+    // A number that counts from the last night's value to this one's.
+    Widget count(double value, Widget Function(double v) show) => TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: value),
+          duration: motion(c, Motion.count),
+          curve: Curves.easeOutCubic,
+          builder: (c, v, _) => show(v),
+        );
+    Widget quiet(String label, String value, {double? minutes}) => Column(children: [
+          if (minutes != null)
+            count(minutes, (v) => Text(hm(v), textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)))
+          else
+            AnimatedSwitcher(
+              duration: motion(c, Motion.slow),
+              child: Text(value, key: ValueKey(value), textAlign: TextAlign.center, style: FO.cardTitle.copyWith(color: p.ink)),
+            ),
           const SizedBox(height: 2),
           Text(label.toUpperCase(), textAlign: TextAlign.center, style: FO.micro.copyWith(color: p.ink2)),
         ]);
@@ -1152,19 +1157,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             Flexible(child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text('${mins ~/ 60}', style: FO.big.copyWith(color: p.ink)),
-                  Padding(padding: const EdgeInsets.only(left: 4, right: S.x3),
-                      child: Text('h', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5)))),
-                  Text((mins % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
-                  Padding(padding: const EdgeInsets.only(left: 4),
-                      child: Text('m', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5)))),
-                ],
-              ),
+              child: count(mins.toDouble(), (v) {
+                final m = v.round();
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('${m ~/ 60}', style: FO.big.copyWith(color: p.ink)),
+                    Padding(padding: const EdgeInsets.only(left: 4, right: S.x3),
+                        child: Text('h', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5)))),
+                    Text((m % 60).toString().padLeft(2, '0'), style: FO.big.copyWith(color: p.ink)),
+                    Padding(padding: const EdgeInsets.only(left: 4),
+                        child: Text('m', style: FO.unit.copyWith(color: p.ink.withValues(alpha: .5)))),
+                  ],
+                );
+              }),
             )),
             // The night's average heart rate: one small figure, no chart.
             if (avg != null) ...[
@@ -1173,7 +1181,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(LucideIcons.heart, size: 14, color: p.on(C.red)),
                   const SizedBox(width: 4),
-                  Text('${avg.round()}', style: FO.cardTime.copyWith(color: p.ink)),
+                  count(avg, (v) => Text('${v.round()}', style: FO.cardTime.copyWith(color: p.ink))),
                   Text(' bpm', style: FO.micro.copyWith(color: p.ink2)),
                 ]),
                 Text('AVG HEART RATE', style: FO.micro.copyWith(color: p.ink2)),
@@ -1197,20 +1205,26 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
       if (stages.isNotEmpty) ...[
         const SizedBox(height: S.x4),
-        _StageLanes(
+        TweenAnimationBuilder<double>(
+          key: ValueKey('lanes-${d.day}'),
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: motion(c, Motion.grow),
+          curve: Curves.easeOutCubic,
+          builder: (c, reveal, _) => _StageLanes(
+          reveal: reveal,
           runs: stages,
           fajr: fajr?.$1,
           from: from,
           to: to,
           ticks: ticks,
           labels: {for (final st in SleepStage.values) st: st.label(l)},
-        ),
+        )),
       ],
 
       const SizedBox(height: S.x3),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if ((n['in_bed_min'] as num?) case final b?) Expanded(child: quiet('In bed', hm(b))),
-        if (awake != null) Expanded(child: quiet('Awake', hm(awake))),
+        if ((n['in_bed_min'] as num?) case final b?) Expanded(child: quiet('In bed', hm(b), minutes: b.toDouble())),
+        if (awake != null) Expanded(child: quiet('Awake', hm(awake), minutes: awake)),
         if (deep != null) Expanded(child: quiet(l?.sleepDetailDeep ?? 'Deep', deep)),
       ]),
 
@@ -3382,7 +3396,9 @@ class _StageLanes extends StatelessWidget {
   final String from, to;
   final List<(double, String)> ticks;
   final Map<SleepStage, String> labels;
-  const _StageLanes({required this.runs, required this.fajr, required this.from, required this.to,
+  /// 0..1: how much of the night is drawn yet (it draws itself in).
+  final double reveal;
+  const _StageLanes({this.reveal = 1, required this.runs, required this.fajr, required this.from, required this.to,
       required this.ticks, required this.labels});
 
   static const order = [SleepStage.awake, SleepStage.rem, SleepStage.light, SleepStage.deep];
@@ -3415,7 +3431,7 @@ class _StageLanes extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(builder: (c, box) => Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
-                    child: CustomPaint(painter: _LanesPainter(runs, fajr, p.ink, gold, lane, 18)),
+                    child: CustomPaint(painter: _LanesPainter(runs, fajr, p.ink, gold, lane, 18, reveal)),
                   ),
                   if (fajr case final f?)
                     Positioned(
@@ -3456,8 +3472,8 @@ class _LanesPainter extends CustomPainter implements GuidePlot {
   final List<(double, double, SleepStage)> runs;
   final double? fajr;
   final Color ink, gold;
-  final double lane, top;
-  _LanesPainter(this.runs, this.fajr, this.ink, this.gold, this.lane, this.top);
+  final double lane, top, reveal;
+  _LanesPainter(this.runs, this.fajr, this.ink, this.gold, this.lane, this.top, [this.reveal = 1]);
 
   double _y(SleepStage st) => top + lane * _StageLanes.order.indexOf(st) + lane / 2;
 
@@ -3468,6 +3484,9 @@ class _LanesPainter extends CustomPainter implements GuidePlot {
       final y = _y(st);
       canvas.drawLine(Offset(0, y), Offset(size.width, y), Paint()..color = ink.withValues(alpha: .07)..strokeWidth = 1);
     }
+    // Only the part of the night drawn in so far.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(-2, 0, size.width * reveal + 2, size.height));
     // Thin joins between one stretch and the next, so the night reads in order.
     for (var i = 0; i + 1 < runs.length; i++) {
       final x = runs[i].$2 * size.width;
@@ -3484,6 +3503,7 @@ class _LanesPainter extends CustomPainter implements GuidePlot {
       canvas.drawRRect(rr.inflate(1.5), Paint()..color = col.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
       canvas.drawRRect(rr, Paint()..color = col);
     }
+    canvas.restore();
     // Fajr's pin sits on top of the night (owner's choice).
     if (fajr case final f?) {
       final x = f * size.width;
@@ -3493,7 +3513,7 @@ class _LanesPainter extends CustomPainter implements GuidePlot {
   }
 
   @override
-  bool shouldRepaint(_LanesPainter o) => o.runs != runs || o.fajr != fajr || o.ink != ink;
+  bool shouldRepaint(_LanesPainter o) => o.runs != runs || o.fajr != fajr || o.ink != ink || o.reveal != reveal;
 }
 
 final _underTest = Platform.environment.containsKey('FLUTTER_TEST');
@@ -3570,29 +3590,48 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
             height: 162 + (SleepDetail.debugSkyScale - 1) * 110,
             // No clip: the glow must spill past the box, or its top edge
             // shows as a straight line above the sun (owner, on device).
-            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _BreathPainter(_t, widget.breathsPerMin, sky, p.ink),
+            child: Builder(builder: (c) {
+              // As the night is swiped, the sky moves at its own depths:
+              // clouds sweep past faster than the page, the sun or moon lags
+              // behind it (owner: a swipe like clouds moving).
+              final drift = SwipeSides.driftOf(c) ?? const AlwaysStoppedAnimation<double>(0);
+              final body = Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _BreathPainter(_t, widget.breathsPerMin, sky, p.ink),
+                    ),
                   ),
                 ),
-              ),
-              if (night)
-                // The real moon for tonight's phase, breathing with its glow.
-                ValueListenableBuilder<double>(
-                  valueListenable: _t,
-                  builder: (c, t, _) {
-                    final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
-                    return Transform.scale(
-                      scale: 1 + .025 * b,
-                      child: Image.asset(
-                          'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                          width: 110 * SleepDetail.debugSkyScale, height: 110 * SleepDetail.debugSkyScale, filterQuality: FilterQuality.high),
-                    );
-                  },
+                if (night)
+                  // The real moon for tonight's phase, breathing with its glow.
+                  ValueListenableBuilder<double>(
+                    valueListenable: _t,
+                    builder: (c, t, _) {
+                      final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
+                      return Transform.scale(
+                        scale: 1 + .025 * b,
+                        child: Image.asset(
+                            'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                            width: 110 * SleepDetail.debugSkyScale, height: 110 * SleepDetail.debugSkyScale, filterQuality: FilterQuality.high),
+                      );
+                    },
+                  ),
+              ]);
+              return Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: drift,
+                      builder: (c, x, _) => Transform.translate(
+                        offset: Offset(x * -.28, 0),
+                        child: body,
+                      ),
+                    ),
+                  ),
                 ),
-            ]),
+              ]);
+            }),
           ),
         );
       },

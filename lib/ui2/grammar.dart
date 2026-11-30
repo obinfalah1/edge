@@ -35,7 +35,7 @@ import '../l10n/decimal_text.dart' show parseTypedNumber;
 import '../l10n/presentation_text.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -3377,10 +3377,18 @@ class SwipeUp extends StatelessWidget {
 /// that starts at the screen's left edge is left to iOS's back gesture.
 /// Screen readers get the same two steps as actions.
 class SwipeSides extends StatefulWidget {
+  /// The live sideways offset of the swipe (in points), for parts that move
+  /// at their own depth inside it: clouds faster, the sun slower.
+  static ValueListenable<double>? driftOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<_SwipeDrift>()?.drift;
+
   final VoidCallback? onEarlier, onLater;
   final String earlierLabel, laterLabel;
   final Widget child;
-  const SwipeSides({super.key, this.onEarlier, this.onLater,
+  /// Mirrors the live offset to something outside the page (the sky behind
+  /// it), so that can move too.
+  final ValueNotifier<double>? mirror;
+  const SwipeSides({super.key, this.onEarlier, this.onLater, this.mirror,
       required this.earlierLabel, required this.laterLabel, required this.child});
 
   @override
@@ -3388,11 +3396,13 @@ class SwipeSides extends StatefulWidget {
 }
 
 class _SwipeSidesState extends State<SwipeSides> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController.unbounded(vsync: this);
+  late final AnimationController _a = AnimationController.unbounded(vsync: this)
+    ..addListener(() => widget.mirror?.value = _a.value);
   bool _edge = false;
 
   @override
   void dispose() {
+    widget.mirror?.value = 0;
     _a.dispose();
     super.dispose();
   }
@@ -3444,17 +3454,29 @@ class _SwipeSidesState extends State<SwipeSides> with SingleTickerProviderStateM
             _a.value = next;
           },
           onHorizontalDragEnd: _end,
-          child: AnimatedBuilder(
-            animation: _a,
-            builder: (c, child) {
-              final f = (_a.value.abs() / _w).clamp(0.0, 1.0);
-              return Opacity(
-                opacity: 1 - .7 * f,
-                child: Transform.translate(offset: Offset(_a.value, 0), child: child),
-              );
-            },
-            child: widget.child,
+          child: _SwipeDrift(
+            drift: _a,
+            child: AnimatedBuilder(
+              animation: _a,
+              builder: (c, child) {
+                final f = (_a.value.abs() / _w).clamp(0.0, 1.0);
+                // The page itself moves gently; what is inside moves at its
+                // own depth (see [SwipeSides.driftOf]).
+                return Opacity(
+                  opacity: 1 - .45 * f,
+                  child: Transform.translate(offset: Offset(_a.value * .4, 0), child: child),
+                );
+              },
+              child: widget.child,
+            ),
           ),
         ),
       );
+}
+
+class _SwipeDrift extends InheritedWidget {
+  final ValueListenable<double> drift;
+  const _SwipeDrift({required this.drift, required super.child});
+  @override
+  bool updateShouldNotify(_SwipeDrift o) => o.drift != drift;
 }

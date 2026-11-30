@@ -452,6 +452,12 @@ class Motion {
   /// A page of content giving way to the next (the Sleep page's nights).
   static const page = Duration(milliseconds: 420);
 
+  /// A number counting from one night's value to the next.
+  static const count = Duration(milliseconds: 700);
+
+  /// A chart drawing itself in from the left.
+  static const grow = Duration(milliseconds: 650);
+
   /// The Today sea's frame step: ~15 fps is plenty for slow water. Ambient,
   /// so it stops under reduced motion (see SukunSea).
   static const seaFrame = Duration(milliseconds: 66);

@@ -34,6 +34,10 @@ class SkyAnchor {
 
 final skyAnchor = ValueNotifier<SkyAnchor?>(null);
 
+/// How far the page's sky is being swiped sideways (the Sleep page's nights):
+/// its clouds sweep by at their own speeds while it moves.
+final skyDrift = ValueNotifier<double>(0);
+
 class SukunSkyBackdrop extends StatelessWidget {
   final SkyState sky;
   /// Follow the Today arc's horizon (the full-screen backdrop only).
@@ -56,7 +60,8 @@ class _SkyPainter extends CustomPainter implements GuideDecoration {
   final ValueNotifier<SkyAnchor?>? anchor;
   final bool sea;
   final WeatherNow? weather;
-  _SkyPainter(this.sky, this.anchor, [this.sea = true, this.weather]) : super(repaint: anchor);
+  _SkyPainter(this.sky, this.anchor, [this.sea = true, this.weather])
+      : super(repaint: Listenable.merge([?anchor, skyDrift]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -165,9 +170,14 @@ class _SkyPainter extends CustomPainter implements GuideDecoration {
     canvas.clipRect(Rect.fromLTRB(0, 0, w, hy));
     // More clouds than before, and more again on a cloudy day.
     final count = (5 + 13 * cover).round();
-    for (var i = 0; i < count; i++) {
+    final drift = skyDrift.value;
+    // While swiped, a few more clouds wait off either side to sweep in.
+    final extra = drift == 0 ? 0 : 6;
+    for (var i = 0; i < count + extra; i++) {
       final cy = hy * (.08 + rnd.nextDouble() * .74);
-      final cx = rnd.nextDouble() * w;
+      final far = rnd.nextDouble();
+      final cx = (i < count ? rnd.nextDouble() * w : (i.isEven ? -.6 : 1.1) * w + rnd.nextDouble() * w * .5) +
+          drift * (.8 + .9 * far);
       final cw = 110 + rnd.nextDouble() * 170;
       final depth = (cy / hy).clamp(0.0, 1.0); // lower = farther = flatter
       final ch = (14 + rnd.nextDouble() * 16) * (1.2 - depth * .6);
