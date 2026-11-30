@@ -16,6 +16,7 @@
 import SwiftUI
 #if canImport(WidgetKit)
 import WidgetKit
+import CoreLocation
 #endif
 
 // MARK: - PREVIEW-BEGIN (plain SwiftUI: also rendered on a Mac for previews)
@@ -36,6 +37,12 @@ struct SkyData {
   var rings: [SkyRing]
   /// A prayer buzz holds the band's one alarm; Fajr goes on after it.
   var afterPrayer: Bool = false
+  /// False when the app's shared data never reached the widget (no App
+  /// Group): the times then come from the widget's own fetch, and the Fajr
+  /// row, which only the app can know, is hidden.
+  var linked: Bool = true
+  /// One quiet line saying why, when not linked (which group was tried).
+  var note: String = ""
 
   static let empty = SkyData(times: [], hijri: "", fajrNext: nil, fajrEnabled: false, onBand: false,
                              offset: 0, battPct: -1, battDays: -1, rings: [])
@@ -455,7 +462,10 @@ struct SkyWidgetFace: View {
         }
         SkyArc(sky: sky, bodySize: 26).frame(maxHeight: .infinity)
         SkyRail(times: data.times, next: next?.name, sky: sky, now: now)
-        SkyFajrRow(data: data, sky: sky, now: now)
+        if data.linked { SkyFajrRow(data: data, sky: sky, now: now) }
+        if !data.note.isEmpty {
+          Text(data.note).font(SkyLook.ui(9)).foregroundStyle(sky.ink.opacity(0.45)).lineLimit(2)
+        }
       }
       .padding(16)
     case .rectangular:
@@ -493,7 +503,7 @@ struct SkyWidgetFace: View {
   }
 
   private func noTimes(_ sky: SkyState) -> some View {
-    Text("Prayer times appear once the app has fetched them")
+    Text(data.linked ? "Prayer times appear once the app has fetched them" : "Fetching prayer times…")
       .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.75))
   }
 }
@@ -566,11 +576,30 @@ struct SkyProvider: TimelineProvider {
   /// One entry a minute for the next hour: the countdown ticks, the next
   /// prayer rolls over and the sky changes phase without the app running.
   func getTimeline(in context: Context, completion: @escaping (Timeline<SkyEntry>) -> Void) {
-    let data = SkyStore.read()
-    let cal = Calendar.current
-    let start = cal.date(bySetting: .second, value: 0, of: Date()) ?? Date()
-    let entries = (0..<60).map { SkyEntry(date: start.addingTimeInterval(Double($0) * 60), data: data) }
-    completion(Timeline(entries: entries, policy: .after(start.addingTimeInterval(3600))))
+    func finish(_ data: SkyData) {
+      let start = Calendar.current.date(bySetting: .second, value: 0, of: Date()) ?? Date()
+      let entries = (0..<60).map { SkyEntry(date: start.addingTimeInterval(Double($0) * 60), data: data) }
+      completion(Timeline(entries: entries, policy: .after(start.addingTimeInterval(3600))))
+    }
+    let shared = SkyStore.read()
+    if !shared.times.isEmpty { return finish(shared) }
+    // The app's data never arrived (no shared App Group after sideloading):
+    // the widget fetches the prayer times itself, for this phone's location.
+    var own = shared
+    own.linked = false
+    own.note = "Times fetched by the widget · app data not shared (\(SW.appGroup))"
+    if let cached = SkyOwnTimes.cached(for: Date()) {
+      own.times = cached.times
+      own.hijri = cached.hijri
+      return finish(own)
+    }
+    SkyOwnTimes.fetch { got in
+      if let got {
+        own.times = got.times
+        own.hijri = got.hijri
+      }
+      finish(own)
+    }
   }
 }
 
@@ -610,6 +639,89 @@ struct OpenStrapSkyWidget: Widget {
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                         .accessoryRectangular, .accessoryCircular, .accessoryInline])
     .contentMarginsDisabled()
+  }
+}
+
+
+/// The widget's own prayer times when the app's cannot reach it: AlAdhan
+/// (method 16, as the app uses) for today and tomorrow at this phone's last
+/// known location, or Sharjah (Al Majaz), the app's own fallback. Kept in the
+/// widget's own defaults so it works offline until the next day.
+enum SkyOwnTimes {
+  private static let key = "sky_own_times_v1"
+
+  static func cached(for day: Date) -> (times: [SkyTime], hijri: String)? {
+    guard let d = UserDefaults.standard.dictionary(forKey: key),
+          let stamp = d["day"] as? String, stamp == dayKey(day),
+          let list = d["times"] as? [[String: Any]] else { return nil }
+    let times: [SkyTime] = list.compactMap {
+      guard let n = $0["n"] as? String, let t = $0["t"] as? Double else { return nil }
+      return SkyTime(name: n, at: Date(timeIntervalSince1970: t), sunrise: ($0["r"] as? Bool) ?? false)
+    }
+    return times.isEmpty ? nil : (times.sorted { $0.at < $1.at }, d["hijri"] as? String ?? "")
+  }
+
+  static func fetch(_ done: @escaping ((times: [SkyTime], hijri: String)?) -> Void) {
+    var lat = 25.3306, lon = 55.3885 // Sharjah, Al Majaz
+    let lm = CLLocationManager()
+    if let loc = lm.location {
+      lat = loc.coordinate.latitude
+      lon = loc.coordinate.longitude
+    }
+    let cal = Calendar.current
+    let today = Date()
+    let days = [today, cal.date(byAdding: .day, value: 1, to: today) ?? today]
+    var results = [Int: ([SkyTime], String)]()
+    let group = DispatchGroup()
+    let lock = NSLock()
+    for (i, day) in days.enumerated() {
+      let f = DateFormatter()
+      f.dateFormat = "dd-MM-yyyy"
+      let ds = f.string(from: day)
+      let lat2 = String(format: "%.2f", lat), lon2 = String(format: "%.2f", lon)
+      guard let url = URL(string: "https://api.aladhan.com/v1/timings/\(ds)?latitude=\(lat2)&longitude=\(lon2)&method=16") else { continue }
+      group.enter()
+      URLSession.shared.dataTask(with: url) { data, _, _ in
+        defer { group.leave() }
+        guard let data,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let body = json["data"] as? [String: Any],
+              let timings = body["timings"] as? [String: String] else { return }
+        var list: [SkyTime] = []
+        for (name, sunrise) in [("Fajr", false), ("Sunrise", true), ("Dhuhr", false), ("Asr", false), ("Maghrib", false), ("Isha", false)] {
+          guard let raw = timings[name] else { continue }
+          let hm = raw.prefix(5).split(separator: ":").compactMap { Int($0) }
+          guard hm.count == 2,
+                let at = cal.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: day) else { continue }
+          list.append(SkyTime(name: name, at: at, sunrise: sunrise))
+        }
+        var hijri = ""
+        if let date = body["date"] as? [String: Any], let h = date["hijri"] as? [String: Any],
+           let dayN = h["day"] as? String, let year = h["year"] as? String,
+           let m = (h["month"] as? [String: Any])?["number"] as? Int, (1...12).contains(m) {
+          // The app's own month names (\"Jumada II\", not the transliteration).
+          let names = ["Muharram", "Safar", "Rabi I", "Rabi II", "Jumada I", "Jumada II", "Rajab",
+                       "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah"]
+          hijri = "\(Int(dayN) ?? 0) \(names[m - 1]) \(year)"
+        }
+        lock.lock(); results[i] = (list, hijri); lock.unlock()
+      }.resume()
+    }
+    group.notify(queue: .main) {
+      let times = (results[0]?.0 ?? []) + (results[1]?.0 ?? [])
+      guard !times.isEmpty else { return done(nil) }
+      let hijri = results[0]?.1 ?? ""
+      UserDefaults.standard.set([
+        "day": dayKey(today), "hijri": hijri,
+        "times": times.map { ["n": $0.name, "t": $0.at.timeIntervalSince1970, "r": $0.sunrise] },
+      ], forKey: key)
+      done((times.sorted { $0.at < $1.at }, hijri))
+    }
+  }
+
+  private static func dayKey(_ d: Date) -> String {
+    let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+    return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
   }
 }
 
