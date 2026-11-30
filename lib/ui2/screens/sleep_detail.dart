@@ -3290,7 +3290,25 @@ class _LanesPainter extends CustomPainter {
       canvas.drawLine(Offset(x, _y(runs[i].$3)), Offset(x, _y(runs[i + 1].$3)),
           Paint()..color = ink.withValues(alpha: .18)..strokeWidth = 1);
     }
+    // Fajr's line goes behind the bars, so no stretch is crossed out by it;
+    // only its dot sits in front, above the rows.
     const bar = 16.0;
+    if (fajr case final f?) {
+      final x = f * size.width;
+      // The line stops short of any bar it would cross (a small gap above and
+      // below), so no stretch of the night is drawn over.
+      final cuts = <(double, double)>[
+        for (final (a, b, st) in runs)
+          if (a * size.width - 2 <= x && b * size.width + 2 >= x) (_y(st) - bar / 2 - 3, _y(st) + bar / 2 + 3),
+      ]..sort((p, q) => p.$1.compareTo(q.$1));
+      var y0 = 18.0;
+      final line = Paint()..color = gold.withValues(alpha: .55)..strokeWidth = 1.2;
+      for (final (top, bottom) in cuts) {
+        if (top > y0) canvas.drawLine(Offset(x, y0), Offset(x, top), line);
+        y0 = math.max(y0, bottom);
+      }
+      if (size.height > y0) canvas.drawLine(Offset(x, y0), Offset(x, size.height), line);
+    }
     for (final (a, b, st) in runs) {
       final col = Hypnogram.pigment[st]!;
       final r = Rect.fromLTRB(a * size.width, _y(st) - bar / 2, math.max(a * size.width + 3, b * size.width), _y(st) + bar / 2);
@@ -3299,9 +3317,7 @@ class _LanesPainter extends CustomPainter {
       canvas.drawRRect(rr, Paint()..color = col);
     }
     if (fajr case final f?) {
-      final x = f * size.width;
-      canvas.drawLine(Offset(x, 16), Offset(x, size.height), Paint()..color = gold.withValues(alpha: .7)..strokeWidth = 1.2);
-      canvas.drawCircle(Offset(x, 18), 4, Paint()..color = gold);
+      canvas.drawCircle(Offset(f * size.width, 18), 4, Paint()..color = gold);
     }
   }
 
