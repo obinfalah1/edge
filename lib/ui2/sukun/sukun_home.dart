@@ -400,9 +400,11 @@ class SukunSkyArc extends StatelessWidget {
             size: bodySize,
             child: Transform.rotate(
               angle: a - (waxing ? 0 : math.pi),
-              child: litMoon(Image.asset(
-                  'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high)),
+              child: litMoon(
+                  Image.asset('assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                      width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
+                  size: bodySize,
+                  sky: Color.lerp(sky.colors.middle, sky.colors.horizon, .5)!),
             ),
           );
         } else {
@@ -1638,16 +1640,24 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
 bool skySceneIsDark(DateTime at) => skyTopIsDark(SkyModel.state(at, SkyDays.on(at), dark: false));
 
 
-/// The moon, lighter (owner, 2026-11-30, on device: its dark side sank into
-/// the night sky and only a sliver showed). The unlit part is lifted to a
-/// soft earthshine grey and the lit part brightened a little, the way a
-/// crescent looks to the eye.
-Widget litMoon(Widget moon) => ColorFiltered(
-      colorFilter: const ColorFilter.matrix([
-        .80, 0, 0, 0, 62, //
-        0, .80, 0, 0, 64, //
-        0, 0, .80, 0, 70, //
-        0, 0, 0, 1, 0,
+/// The moon with a see-through dark side (owner, 2026-11-30, on device:
+/// keep it dark, but let the sky show through it). Three layers: a disc of
+/// the sky's own colour, so no star shows through the moon; the moon at
+/// low opacity, which leaves its dark side a soft shadow of that sky; and
+/// the moon again with only its lit part kept (alpha from brightness).
+Widget litMoon(Widget moon, {required double size, required Color sky}) => SizedBox.square(
+      dimension: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Container(decoration: BoxDecoration(shape: BoxShape.circle, color: sky)),
+        Opacity(opacity: .22, child: moon),
+        ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            1, 0, 0, 0, 0, //
+            0, 1, 0, 0, 0, //
+            0, 0, 1, 0, 0, //
+            .47, 1.57, .16, 0, 0,
+          ]),
+          child: moon,
+        ),
       ]),
-      child: moon,
     );

@@ -3595,9 +3595,12 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                       final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
                       return Transform.scale(
                         scale: 1 + .025 * b,
-                        child: litMoon(Image.asset(
-                            'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                            width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high)),
+                        child: litMoon(
+                            Image.asset('assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                                width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high),
+                            size: 110 * SleepDetail.skyScale,
+                            // The glow behind the moon here is lighter than the sky's middle.
+                            sky: Color.lerp(sky.colors.horizon, SkyModel.lightInk, .08)!),
                       );
                     },
                   ),
