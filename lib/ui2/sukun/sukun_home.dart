@@ -36,11 +36,13 @@ class SukunSkyBackdrop extends StatelessWidget {
   final SkyState sky;
   /// Follow the Today arc's horizon (the full-screen backdrop only).
   final bool anchored;
-  const SukunSkyBackdrop({super.key, required this.sky, this.anchored = false});
+  /// Paint the sea along the bottom (Today); other pages show sky only.
+  final bool sea;
+  const SukunSkyBackdrop({super.key, required this.sky, this.anchored = false, this.sea = true});
 
   @override
   Widget build(BuildContext c) => CustomPaint(
-        painter: _SkyPainter(sky, anchored ? skyAnchor : null),
+        painter: _SkyPainter(sky, anchored ? skyAnchor : null, sea),
         child: const SizedBox.expand(),
       );
 }
@@ -48,7 +50,8 @@ class SukunSkyBackdrop extends StatelessWidget {
 class _SkyPainter extends CustomPainter {
   final SkyState sky;
   final ValueNotifier<SkyAnchor?>? anchor;
-  _SkyPainter(this.sky, this.anchor) : super(repaint: anchor);
+  final bool sea;
+  _SkyPainter(this.sky, this.anchor, [this.sea = true]) : super(repaint: anchor);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -107,7 +110,7 @@ class _SkyPainter extends CustomPainter {
     }
     // The bottom of the page (behind the tab bar) is the same sea the arc lays
     // from its horizon down.
-    {
+    if (sea) {
       final (_, deep) = seaColors(sky);
       final w = Rect.fromLTRB(0, a == null ? size.height * 0.7 : a.horizonY + 40, size.width, size.height);
       canvas.drawRect(w, Paint()..color = deep);
@@ -181,7 +184,7 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter o) => o.sky != sky || o.anchor != anchor;
+  bool shouldRepaint(_SkyPainter o) => o.sky != sky || o.anchor != anchor || o.sea != sea;
 }
 
 /// Where a body sits on the arc: a true half circle standing on the horizon

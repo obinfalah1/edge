@@ -7,12 +7,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../sky/sky_clock.dart';
+import '../sky/sky_model.dart';
 import 'grammar.dart';
+import 'sukun/sukun_home.dart' show SukunSkyBackdrop;
 import 'theme.dart';
 
-/// The page sky: deep ink with an aurora of [accent] (and optionally
-/// [accent2]) over the top, and a scatter of stars. Dark theme only; the light
-/// theme gets a warm paper gradient.
+/// The page sky: the same sky as Today, following the time of day (bright
+/// morning blue, the sunset ramp, stars at night), with a soft glow of the
+/// page's [accent] (and optionally [accent2]) over the top.
 class ObsBackdrop extends StatelessWidget {
   final Color accent;
   final Color? accent2;
@@ -24,9 +27,16 @@ class ObsBackdrop extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return IgnorePointer(
-      child: CustomPaint(
-        painter: _AuroraPainter(accent, accent2, p.dark, strength, seed),
-        child: const SizedBox.expand(),
+      child: ListenableBuilder(
+        listenable: SkyClock.instance,
+        builder: (c, _) {
+          final now = SkyClock.instance.now;
+          final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
+          return Stack(fit: StackFit.expand, children: [
+            SukunSkyBackdrop(sky: sky, sea: false),
+            CustomPaint(painter: _AuroraPainter(accent, accent2, p.dark, strength * .6, seed, sky: false)),
+          ]);
+        },
       ),
     );
   }
@@ -38,20 +48,24 @@ class _AuroraPainter extends CustomPainter {
   final bool dark;
   final double k;
   final int seed;
-  _AuroraPainter(this.a, this.a2, this.dark, this.k, this.seed);
+  /// Paint the page gradient and stars too (false: only the accent glow).
+  final bool sky;
+  _AuroraPainter(this.a, this.a2, this.dark, this.k, this.seed, {this.sky = true});
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    canvas.drawRect(
-        r,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: O.pageGradient(a, dark),
-            stops: const [0, .5, 1],
-          ).createShader(r));
+    if (sky) {
+      canvas.drawRect(
+          r,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: O.pageGradient(a, dark),
+              stops: const [0, .5, 1],
+            ).createShader(r));
+    }
     final top = math.min(size.height, 560.0);
     void blob(Offset c, double rx, double ry, Color col, double alpha) {
       canvas.save();
@@ -70,7 +84,7 @@ class _AuroraPainter extends CustomPainter {
     final alpha = (dark ? .38 : .16) * k;
     blob(Offset(size.width * .36, top * -.02), size.width * .78, top * .52, a, alpha);
     if (a2 != null) blob(Offset(size.width * .92, top * .08), size.width * .46, top * .36, a2!, alpha * .7);
-    if (!dark) return;
+    if (!dark || !sky) return;
     final rnd = math.Random(seed);
     final pt = Paint();
     for (var i = 0; i < 60; i++) {

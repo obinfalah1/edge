@@ -8,15 +8,21 @@
 // "Ember on Char" from the login/signup screen onward. The choice is persisted
 // and editable later from onboarding and Profile; UI updates live on change.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../sky/sky_clock.dart';
+import '../sky/sky_model.dart';
 import '../widget/widget_service.dart';
 import 'tokens.dart';
 import 'theme.dart';
 
-/// What the user picked. `system` defers to the OS brightness.
+/// What the user picked. `system` follows the time of day (owner,
+/// 2026-11-30: no dark mode; light from dawn to sunset, dark at night). The
+/// app always runs on `system`; light/dark remain only for tests and imports.
 enum AppThemeChoice { system, light, dark }
 
 extension AppThemeChoiceLabel on AppThemeChoice {
@@ -45,13 +51,41 @@ class ThemeController extends ChangeNotifier {
   /// BEFORE the first frame. Call from main() before runApp so login/signup
   /// already render in the right mode.
   static Future<ThemeController> bootstrap() async {
-    final prefs = await SharedPreferences.getInstance();
-    final choice = _parse(prefs.getString(_kChoice));
-    final platform =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    final c = ThemeController._(choice, platform);
+    // The appearance follows the sky; an old Light/Dark pick is ignored.
+    final c = ThemeController._(AppThemeChoice.system, skyBrightness());
     c._applySystemChrome();
+    c._followSky();
     return c;
+  }
+
+  /// The sky's brightness now: light from dawn to sunset, dark at night.
+  static Brightness skyBrightness([DateTime? at]) {
+    final now = at ?? DateTime.now();
+    return SkyModel.state(now, SkyDays.on(now), dark: false).light ? Brightness.light : Brightness.dark;
+  }
+
+  Timer? _skyTimer;
+  void _followSky() {
+    _skyTimer?.cancel();
+    _skyTimer = Timer.periodic(const Duration(minutes: 1), (_) => skyChanged());
+  }
+
+  /// Re-read the sky; repaints when day turns to night or back.
+  void skyChanged() {
+    final b = skyBrightness();
+    if (b == _platform) return;
+    _platform = b;
+    if (_choice == AppThemeChoice.system) {
+      _applyActive();
+      _applySystemChrome();
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _skyTimer?.cancel();
+    super.dispose();
   }
 
   static AppThemeChoice _parse(String? s) => switch (s) {
@@ -101,8 +135,10 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Called when the OS brightness changes (only matters under `system`).
+  /// Called when the OS brightness changes. The app follows the sky instead,
+  /// so this only re-checks the sky (a resume is a good moment to).
   void updatePlatformBrightness(Brightness b) {
+    if (_skyTimer != null) return skyChanged();
     if (_platform == b) return;
     _platform = b;
     if (_choice == AppThemeChoice.system) {
