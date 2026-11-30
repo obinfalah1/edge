@@ -115,6 +115,9 @@ class _SkyPainter extends CustomPainter {
       final w = Rect.fromLTRB(0, a == null ? size.height * 0.7 : a.horizonY + 40, size.width, size.height);
       canvas.drawRect(w, Paint()..color = deep);
     }
+    // Soft clouds at every hour; at sunrise and sunset the lit streaks
+    // below take over from them.
+    if (glow < .6) _clouds(canvas, size, a?.horizonY ?? size.height * .62, 1 - glow / .6);
     if (a != null) {
       if (glow > 0.01) _sunset(canvas, size, a, glow);
       return;
@@ -130,6 +133,45 @@ class _SkyPainter extends CustomPainter {
         ]).createShader(Rect.fromCircle(center: center, radius: size.width * 0.75));
       canvas.drawRect(r, g);
     }
+  }
+
+  /// Thin drifting clouds above the sea line: white and soft by day, faint
+  /// moonlit grey by night. Each is a few blurred puffs, never a hard shape.
+  void _clouds(Canvas canvas, Size size, double hy, double k) {
+    if (k <= 0) return;
+    final w = size.width;
+    final night = sky.isNight;
+    final lit = night ? O.pearl : C.white;
+    final shade = night ? O.ink0 : sky.colors.middle;
+    final rnd = math.Random(41);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, w, hy));
+    for (var i = 0; i < 6; i++) {
+      final cy = hy * (.18 + rnd.nextDouble() * .62);
+      final cx = rnd.nextDouble() * w;
+      final cw = 110 + rnd.nextDouble() * 170;
+      final depth = (cy / hy).clamp(0.0, 1.0); // lower = farther = flatter
+      final ch = (14 + rnd.nextDouble() * 16) * (1.2 - depth * .6);
+      final alpha = (night ? .10 : .42) * k * (.55 + rnd.nextDouble() * .45);
+      for (var j = 0; j < 4; j++) {
+        final px = cx + (rnd.nextDouble() - .5) * cw * .7;
+        final py = cy + (rnd.nextDouble() - .5) * ch * .5;
+        final pw = cw * (.35 + rnd.nextDouble() * .4);
+        final ph = ch * (.6 + rnd.nextDouble() * .5);
+        // Shaded underside first, then the lit top slightly above it.
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(px, py + ph * .25), width: pw, height: ph * .7),
+            Paint()
+              ..color = shade.withValues(alpha: alpha * (night ? .9 : .35))
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, ph * .45));
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(px, py), width: pw, height: ph),
+            Paint()
+              ..color = lit.withValues(alpha: alpha)
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, ph * .5));
+      }
+    }
+    canvas.restore();
   }
 
   /// A low sun: a wide warm bloom around it, a hot core, and thin cloud
@@ -192,7 +234,9 @@ class _SkyPainter extends CustomPainter {
 class _ArcGeometry {
   final Size size;
   _ArcGeometry(this.size);
-  double get horizonY => size.height - 6;
+  /// The sea line sits a little above the box's foot so more water shows
+  /// above the prayer rail (owner, 2026-11-30).
+  double get horizonY => size.height - 40;
   double get inset => 6;
   double get radius => math.min((size.width - 2 * inset) / 2, horizonY - 14);
   Offset point(double f) {
@@ -305,19 +349,13 @@ class SukunSkyArc extends StatelessWidget {
             ),
           );
         } else {
-          final low = sky.horizonGlow > 0.3;
-          // Near the horizon the sun looks a touch flattened and redder.
-          final near = (1 - (g.horizonY - pos.dy) / 60).clamp(0.0, 1.0) * sky.horizonGlow;
-          body = _Halo(
-            color: low ? C.orange : C.champagne,
-            strength: 0.7,
-            size: bodySize,
-            child: Transform.scale(
-              scaleY: 1 - .1 * near,
-              child: Image.asset('assets/sky/sun-disc.png',
-                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high,
-                  color: Color.lerp(C.white, O.sunsetRed, .5 * near), colorBlendMode: BlendMode.modulate),
-            ),
+          // How low and warm the sun is: 0 high and white-gold, 1 a deep
+          // orange disc on the sea line.
+          final warm = sky.horizonGlow.clamp(0.0, 1.0);
+          final near = (1 - (g.horizonY - pos.dy) / 60).clamp(0.0, 1.0) * warm;
+          body = SizedBox.square(
+            dimension: bodySize * 4,
+            child: CustomPaint(painter: _SunPainter(bodySize / 2, warm, near)),
           );
         }
         final tone = sky.isNight ? SkyModel.lightInk : C.champagneDeep;
@@ -375,6 +413,69 @@ class _AboveHorizon extends CustomClipper<Rect> {
 }
 
 /// A soft corona or moonlight halo around a body.
+/// The sun as it looks: high in the sky a blinding near-white core with a
+/// soft limb and a wide warm bloom; low on the sea a deeper orange disc,
+/// redder at the bottom where its light crosses more air, a touch flattened.
+class _SunPainter extends CustomPainter {
+  final double r, warm, near;
+  _SunPainter(this.r, this.warm, this.near);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    Color mix(Color day, Color dusk) => Color.lerp(day, dusk, warm)!;
+    void glow(double radius, Color col, double alpha) => canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..shader = RadialGradient(colors: [col.withValues(alpha: alpha), col.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: c, radius: radius)));
+    // Atmosphere around it: wide and faint, then tighter and brighter.
+    glow(r * 4, mix(O.sunHalo, O.sunLowMid), .32);
+    glow(r * 2.2, mix(O.sunCore, O.sunLowTop), .5);
+    glow(r * 1.35, mix(C.white, O.sunLowTop), .7 - .3 * warm);
+
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(1, 1 - .1 * near);
+    final disc = Rect.fromCircle(center: Offset.zero, radius: r);
+    // Body: vertical reddening when low, a white-hot centre when high.
+    canvas.drawCircle(
+        Offset.zero,
+        r,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [mix(O.sunCore, O.sunLowTop), mix(O.sunCore, O.sunLowMid), mix(O.sunEdge, O.sunLowFoot)],
+          ).createShader(disc));
+    canvas.drawCircle(
+        Offset.zero,
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            C.white.withValues(alpha: .95 * math.pow(1 - warm, 1.6)),
+            C.white.withValues(alpha: .6 * math.pow(1 - warm, 1.6)),
+            C.white.withValues(alpha: 0),
+          ], stops: const [0, .55, 1])
+              .createShader(disc));
+    // A soft limb rather than a hard outline.
+    canvas.drawCircle(
+        Offset.zero,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * .12
+          ..color = mix(O.sunEdge, O.sunLowFoot).withValues(alpha: .35)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .08));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SunPainter o) => o.r != r || o.warm != warm || o.near != near;
+}
+
 class _Halo extends StatelessWidget {
   final Color color;
   final double strength, size;
@@ -845,12 +946,13 @@ class SukunMoreHint extends StatelessWidget {
           // Text only (owner): full ink and a soft halo of the water's own
           // shade keep it legible over the moving sea without a box.
           child: Row(mainAxisSize: MainAxisSize.min, children: [
+            // The water is always darker than the sky, so the label is pale.
             Text(label,
-                style: F.cap.copyWith(color: sky.ink, fontWeight: FontWeight.w700, shadows: [
-                  Shadow(color: (sky.light ? C.white : O.ink0).withValues(alpha: .55), blurRadius: 6),
+                style: F.cap.copyWith(color: SkyModel.lightInk, fontWeight: FontWeight.w700, shadows: [
+                  Shadow(color: O.ink0.withValues(alpha: .5), blurRadius: 6),
                 ])),
             const SizedBox(width: S.x1),
-            Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.8)),
+            Icon(LucideIcons.chevronDown, size: 15, color: SkyModel.lightInk.withValues(alpha: 0.85)),
           ]),
         ),
       );

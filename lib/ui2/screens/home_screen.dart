@@ -2512,7 +2512,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             // instead of leaving dead space under "Your day".
             const Spacer(),
             SizedBox(
-                height: MediaQuery.sizeOf(c).height < 840 ? 140 : 191,
+                height: MediaQuery.sizeOf(c).height < 840 ? 168 : 225,
                 child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
             const SizedBox(height: S.x3),
             if (day != null) SukunPrayerStrip(sky: sky, day: day, next: next?.$1),
