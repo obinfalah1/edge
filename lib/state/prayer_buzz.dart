@@ -22,6 +22,11 @@ import 'fajr_alarm.dart'
     show FajrTimes, fajrHapticPattern, kFajrFallbackLat, kFajrFallbackLon, kFajrMethod;
 
 /// The four prayers after Fajr, in day order. [api] is AlAdhan's timing key.
+/// Whether this build has prayer buzzes at all. The "Fajr only" build sets
+/// it false: the band's alarm is then exactly the Fajr + weekly alarm it was
+/// before prayer buzzes, and the Alarm screen has no Prayer buzzes section.
+const bool kPrayerBuzzes = true;
+
 enum Prayer {
   dhuhr('Dhuhr', 'الظهر', 'prayer_buzz_on_dhuhr'),
   asr('Asr', 'العصر', 'prayer_buzz_on_asr'),
@@ -298,7 +303,7 @@ class PrayerTimes {
 /// Whether the band's alarm at [epoch] (unix seconds) is a prayer buzz
 /// rather than a wake alarm: an enabled prayer + offset within a minute.
 bool isPrayerBuzzEpoch(SharedPreferences prefs, int? epoch) {
-  if (epoch == null) return false;
+  if (!kPrayerBuzzes || epoch == null) return false;
   final s = PrayerBuzzSettings.load(prefs);
   if (!s.anyOn) return false;
   for (final day in PrayerTimes.readCache(prefs).values) {
@@ -321,7 +326,7 @@ typedef PrayerBuzzPlan = ({DateTime? next, List<int> haptics});
 PrayerBuzzPlan loadPrayerBuzzPlan(SharedPreferences prefs, DateTime now) {
   final s = PrayerBuzzSettings.load(prefs);
   return (
-    next: nextPrayerBuzz(PrayerTimes.readCache(prefs), s, now)?.at,
+    next: !kPrayerBuzzes ? null : nextPrayerBuzz(PrayerTimes.readCache(prefs), s, now)?.at,
     // The Fajr pattern builder, with the stock pause: values the band accepts.
     haptics: fajrHapticPattern(buzzCount: s.buzzCount, pauseSteps: 7),
   );
@@ -334,7 +339,7 @@ Future<void> refreshPrayerTimesIfNeeded(
   Duration timeout = const Duration(seconds: 15),
 }) async {
   final at = now ?? DateTime.now();
-  if (!PrayerBuzzSettings.load(prefs).anyOn) return;
+  if (!kPrayerBuzzes || !PrayerBuzzSettings.load(prefs).anyOn) return;
   if (!PrayerTimes.needsRefresh(prefs, at)) return;
   try {
     await PrayerTimes.refresh(prefs, useGps: useGps, now: at).timeout(timeout);

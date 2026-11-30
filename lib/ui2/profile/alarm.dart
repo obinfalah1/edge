@@ -35,7 +35,7 @@ import '../../state/alarm_schedule.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock;
 import '../../state/fajr_alarm.dart' show FajrAlarmSettings;
-import '../../state/prayer_buzz.dart' show Prayer, PrayerBuzzSettings;
+import '../../state/prayer_buzz.dart' show Prayer, PrayerBuzzSettings, kPrayerBuzzes;
 import '../screens/home_screen.dart' show go, weekdayShortName;
 import '../screens/metric_detail.dart' show detailLinkRow;
 import '../ui2.dart';
@@ -439,7 +439,7 @@ class AlarmScreenView extends StatelessWidget {
                   _fajrGroup(c, fajr!),
                   const SizedBox(height: S.x3),
                 ],
-                if (prayer != null) ...[
+                if (prayer != null && kPrayerBuzzes) ...[
                   _prayerGroup(c, prayer!),
                   const SizedBox(height: S.x3),
                 ],
