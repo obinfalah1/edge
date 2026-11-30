@@ -32,8 +32,22 @@ class ObsBackdrop extends StatelessWidget {
         builder: (c, _) {
           final now = SkyClock.instance.now;
           final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
+          // Dawn and sunset are bright skies under a dark theme: a veil of
+          // ink keeps them warm but lets grey secondary text read (Today
+          // keeps the full sky; its text sits on frosted glass).
+          final veil = !sky.light && !sky.isNight;
           return Stack(fit: StackFit.expand, children: [
             SukunSkyBackdrop(sky: sky, sea: false),
+            if (veil)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [O.ink0.withValues(alpha: .45), O.ink0.withValues(alpha: .72)],
+                  ),
+                ),
+              ),
             CustomPaint(painter: _AuroraPainter(accent, accent2, p.dark, strength * .6, seed, sky: false)),
           ]);
         },

@@ -89,6 +89,7 @@ import '../stress/breath_phases.dart';
 import '../data/auto_backup.dart' as backup
     show runBackupIfDue, selectedBackupFolder, saveBackupFolder, deleteAutomaticBackups;
 import 'alarm_schedule.dart';
+import '../sky/sky_clock.dart' show SkyDays;
 import 'fajr_alarm.dart';
 import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
@@ -481,7 +482,24 @@ class AppState extends ChangeNotifier {
   DateTime? _widgetSkyAt;
 
   /// Publish what the sky widget shows (see [WidgetService.pushSky]).
-  Future<void> pushSkyWidget() {
+  Future<void> pushSkyWidget() async {
+    // The sky (Today and the widget) needs today's and tomorrow's prayer
+    // times even with the Fajr alarm off, which is the only thing that
+    // otherwise refreshes them. At most one try an hour; never asks for
+    // location here.
+    final now = DateTime.now();
+    final missing = SkyDays.on(now) == null || SkyDays.on(DateTime(now.year, now.month, now.day + 1)) == null;
+    if (missing && (_skyFetchAt == null || now.difference(_skyFetchAt!) > const Duration(hours: 1))) {
+      _skyFetchAt = now;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final ok = await FajrTimes.refresh(prefs, useGps: true).timeout(const Duration(seconds: 15));
+        if (ok && !_disposed) {
+          _readFajrState(prefs);
+          notifyListeners();
+        }
+      } catch (_) {/* offline or no location: the next push tries again */}
+    }
     final fajrAt = fajrAlarmNext;
     final armed = alarmEpoch;
     final onBand = fajrAt != null &&
@@ -498,6 +516,7 @@ class AppState extends ChangeNotifier {
   }
   double? _batteryDaysLeft;
   DateTime? _batteryDaysAt;
+  DateTime? _skyFetchAt;
 
   /// Last time the overnight battery forecast ran. `_onEngineState` fires on
   /// every device-state update, and the forecast reads a few hundred rows, so

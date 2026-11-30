@@ -843,7 +843,8 @@ class MoreSettingsView extends StatelessWidget {
               children: [
                 // Observatory: the app and its band at the top of Settings —
                 // the icon in use, and the band's battery when it has one.
-                _SettingsHero(icon: appIcon ?? AppIconChoice.values.first, version: version),
+                // The Sukun theme's own logo, whatever home-screen icon is picked.
+                _SettingsHero(icon: AppIconChoice.sukun, version: version),
                 // No "Edit profile" here. It lives in one place — Quick access
                 // on the Profile screen — because two doors to one form is how
                 // a user ends up unsure which one is the real setting.

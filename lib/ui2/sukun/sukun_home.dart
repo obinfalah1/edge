@@ -842,11 +842,22 @@ class SukunMoreHint extends StatelessWidget {
         semanticLabel: label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: S.tap),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: F.cap.copyWith(color: sky.ink.withValues(alpha: 0.62), fontWeight: FontWeight.w700)),
-            const SizedBox(width: S.x1),
-            Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.55)),
-          ]),
+          // It sits on moving water: a frosted pill keeps it readable.
+          child: Center(
+            widthFactor: 1,
+            child: _Frost(
+              R.rPill,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: 6),
+                decoration: O.glass(!sky.light, radius: R.rPill, strong: true),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: F.cap.copyWith(color: sky.ink, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: S.x1),
+                  Icon(LucideIcons.chevronDown, size: 15, color: sky.ink.withValues(alpha: 0.8)),
+                ]),
+              ),
+            ),
+          ),
         ),
       );
 }
