@@ -3,6 +3,7 @@
 // the Sukun app (TodayPage.swift / SkyBackdrop.swift); the colours come from
 // lib/sky/sky_model.dart, so this file declares no pigment of its own.
 
+import '../skeleton/guide_plot.dart' show GuideDecoration;
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -50,7 +51,7 @@ class SukunSkyBackdrop extends StatelessWidget {
       );
 }
 
-class _SkyPainter extends CustomPainter {
+class _SkyPainter extends CustomPainter implements GuideDecoration {
   final SkyState sky;
   final ValueNotifier<SkyAnchor?>? anchor;
   final bool sea;
@@ -464,7 +465,7 @@ class _AboveHorizon extends CustomClipper<Rect> {
 /// The sun as it looks: high in the sky a blinding near-white core with a
 /// soft limb and a wide warm bloom; low on the sea a deeper orange disc,
 /// redder at the bottom where its light crosses more air, a touch flattened.
-class _SunPainter extends CustomPainter {
+class _SunPainter extends CustomPainter implements GuideDecoration {
   final double r, warm, near;
   _SunPainter(this.r, this.warm, this.near);
 
@@ -553,7 +554,7 @@ class _Halo extends StatelessWidget {
       ]);
 }
 
-class _ArcPainter extends CustomPainter {
+class _ArcPainter extends CustomPainter implements GuideDecoration {
   final _ArcGeometry g;
   final double f;
   final Color ink, tone, mark;
@@ -1183,7 +1184,7 @@ List<_Fleck> _flecks(int seed, int n) {
 final _ripples = _flecks(11, 460);
 final _sparks = _flecks(23, 240);
 
-class _SeaPainter extends CustomPainter {
+class _SeaPainter extends CustomPainter implements GuideDecoration {
   final SkyState sky;
   final double glintX;
   final bool glint;
@@ -1387,7 +1388,7 @@ class _SukunRainState extends State<SukunRain> with WidgetsBindingObserver {
       );
 }
 
-class _RainPainter extends CustomPainter {
+class _RainPainter extends CustomPainter implements GuideDecoration {
   final ValueNotifier<double> t;
   final double k;
   final bool night;

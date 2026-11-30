@@ -3371,9 +3371,12 @@ class SwipeUp extends StatelessWidget {
 }
 
 /// Swipe sideways to step: right for the earlier item, left for the later
-/// one, like turning pages (the Sleep page's days). Screen readers get the
-/// same two steps as actions, so it never depends on the swipe alone.
-class SwipeSides extends StatelessWidget {
+/// one, like turning pages (the Sleep page's days). The page follows the
+/// finger, then glides off and the next one glides in from the other side;
+/// let go early (or at the first or last item) and it springs back. A drag
+/// that starts at the screen's left edge is left to iOS's back gesture.
+/// Screen readers get the same two steps as actions.
+class SwipeSides extends StatefulWidget {
   final VoidCallback? onEarlier, onLater;
   final String earlierLabel, laterLabel;
   final Widget child;
@@ -3381,19 +3384,77 @@ class SwipeSides extends StatelessWidget {
       required this.earlierLabel, required this.laterLabel, required this.child});
 
   @override
+  State<SwipeSides> createState() => _SwipeSidesState();
+}
+
+class _SwipeSidesState extends State<SwipeSides> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController.unbounded(vsync: this);
+  bool _edge = false;
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  double get _w => MediaQuery.sizeOf(context).width;
+
+  Future<void> _to(double x, Duration d, Curve curve) =>
+      _a.animateTo(x, duration: motion(context, d), curve: curve);
+
+  void _end(DragEndDetails e) {
+    if (_edge) return;
+    final v = e.primaryVelocity ?? 0;
+    final dx = _a.value;
+    final later = dx < 0 && (dx < -_w * .22 || v < -600) && widget.onLater != null;
+    final earlier = dx > 0 && (dx > _w * .22 || v > 600) && widget.onEarlier != null;
+    if (!later && !earlier) {
+      _to(0, Motion.slow, Curves.easeOutBack);
+      return;
+    }
+    final dir = later ? -1.0 : 1.0;
+    _to(dir * _w, Motion.base, Curves.easeIn).then((_) {
+      if (!mounted) return;
+      (later ? widget.onLater : widget.onEarlier)!();
+      // The next one comes in from the other side.
+      _a.value = -dir * _w * .35;
+      _to(0, Motion.page, Curves.easeOutCubic);
+    });
+  }
+
+  @override
   Widget build(BuildContext c) => Semantics(
         customSemanticsActions: {
-          CustomSemanticsAction(label: earlierLabel): ?onEarlier,
-          CustomSemanticsAction(label: laterLabel): ?onLater,
+          CustomSemanticsAction(label: widget.earlierLabel): ?widget.onEarlier,
+          CustomSemanticsAction(label: widget.laterLabel): ?widget.onLater,
         },
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragEnd: (e) {
-            final v = e.primaryVelocity ?? 0;
-            if (v > 250) onEarlier?.call();
-            if (v < -250) onLater?.call();
+          onHorizontalDragStart: (d) {
+            _edge = d.globalPosition.dx < 24;
+            _a.stop();
           },
-          child: child,
+          onHorizontalDragUpdate: (d) {
+            if (_edge) return;
+            var next = _a.value + d.delta.dx;
+            // Resistance where there is nothing to turn to.
+            if ((next > 0 && widget.onEarlier == null) || (next < 0 && widget.onLater == null)) {
+              next = _a.value + d.delta.dx * .3;
+            }
+            _a.value = next;
+          },
+          onHorizontalDragEnd: _end,
+          child: AnimatedBuilder(
+            animation: _a,
+            builder: (c, child) {
+              final f = (_a.value.abs() / _w).clamp(0.0, 1.0);
+              return Opacity(
+                opacity: 1 - .7 * f,
+                child: Transform.translate(offset: Offset(_a.value, 0), child: child),
+              );
+            },
+            child: widget.child,
+          ),
         ),
       );
 }

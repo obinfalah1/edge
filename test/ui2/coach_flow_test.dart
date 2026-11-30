@@ -218,7 +218,8 @@ void main() {
       );
       await Prefs.reload();
       final semantics = t.ensureSemantics();
-      await t.tap(find.byType(ProfileAvatar));
+      // Settings opens from Today's button (the tabs have no logo button).
+      await t.tap(find.bySemanticsLabel('Profile and settings'));
       await settleLiveGuide(t);
       expect(find.byType(ProfileHome), findsOneWidget);
       // The coach is set up from Connected apps, which sits beside Help.

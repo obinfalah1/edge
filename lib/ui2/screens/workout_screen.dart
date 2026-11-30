@@ -46,7 +46,7 @@ import '../activity/setup.dart';
 import '../activity/summary.dart';
 import 'slot_scrub.dart';
 import '../charts.dart';
-import '../profile/profile.dart' show ProfileAvatar, openProfile;
+import '../profile/profile.dart' show openProfile;
 import '../grammar.dart';
 import '../guides/help_entry.dart';
 import '../revision.dart';
@@ -146,8 +146,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, S.x16),
           children: [
             for (final w in <Widget>[
-              ScreenTitle(loc?.tabActivity ?? 'Activity',
-                  trailing: const ProfileAvatar(accent: C.domMove)),
+              ScreenTitle(loc?.tabActivity ?? 'Activity',),
               SubTabs(_tabs(loc), tab, (i) => setState(() => tab = i),
                   color: C.domMove),
               const SizedBox(height: S.x5),

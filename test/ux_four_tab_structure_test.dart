@@ -33,7 +33,8 @@ void main() {
       footer: [Text('plan below the night')],
     )));
     await t.pump();
-    expect(find.byType(ProfileAvatar), findsOneWidget);
+    // No logo button on the tabs (owner, 2026-11-30): Settings lives on Today.
+    expect(find.byType(ProfileAvatar), findsNothing);
     expect(find.text('plan below the night'), findsOneWidget);
     // A tab has no way back; the pushed screen keeps its arrow.
     expect(find.byIcon(LucideIcons.chevronLeft), findsNothing);

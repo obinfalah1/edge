@@ -1,4 +1,5 @@
 import '../../integrations/doctor_report.dart';
+import '../skeleton/guide_plot.dart' show GuidePlot;
 import '../../sync/reset_gate.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../../l10n/display_text.dart';
@@ -26,7 +27,6 @@ import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
-import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
 import '../ui2.dart';
@@ -679,8 +679,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final d = _d ?? const HealthData();
     final l = AppLocalizations.of(c);
     return ListView(padding: pad, children: [
-      ScreenTitle(l?.healthTitle ?? 'Health',
-          trailing: const ProfileAvatar(accent: C.domHealth)),
+      ScreenTitle(l?.healthTitle ?? 'Health',),
       SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
       const SizedBox(height: S.x5),
       if (_loading && _d == null)
@@ -2100,9 +2099,11 @@ class _VitalTile extends StatelessWidget {
 }
 
 /// A trend line that glows, ending in a dot.
-class _Spark extends CustomPainter {
+class _Spark extends CustomPainter implements GuidePlot {
   final List<double> v;
   final Color c;
+  @override
+  Color get guideLineColor => c;
   _Spark(this.v, this.c);
   @override
   void paint(Canvas cv, Size s) {

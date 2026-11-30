@@ -3,6 +3,7 @@
 // frosted glass panel, the glowing progress ring and the gold/ember actions.
 // Every pigment, size and radius is spent from theme.dart (O, FO, P, C).
 
+import 'skeleton/guide_plot.dart' show GuideDecoration, GuideRing;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -57,7 +58,7 @@ class ObsBackdrop extends StatelessWidget {
   }
 }
 
-class _AuroraPainter extends CustomPainter {
+class _AuroraPainter extends CustomPainter implements GuideDecoration {
   final Color a;
   final Color? a2;
   final bool dark;
@@ -167,7 +168,9 @@ class GlowRing extends StatelessWidget {
       );
 }
 
-class _GlowRingPainter extends CustomPainter {
+class _GlowRingPainter extends CustomPainter implements GuideRing {
+  @override
+  Color get guideLineColor => c;
   final double v, thick;
   final Color c, trackInk;
   final bool dark;

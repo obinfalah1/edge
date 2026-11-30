@@ -13,6 +13,7 @@ import '../../l10n/display_text.dart';
 // constants — it is the user's own distribution, so it cannot be wrong about
 // somebody it was never fitted to.
 
+import '../skeleton/guide_plot.dart' show GuideDecoration, GuidePlot;
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -33,7 +34,6 @@ import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
 import '../../models/metric.dart';
 import '../profile/devices.dart' show DeviceFilter;
-import '../profile/profile.dart' show ProfileAvatar;
 import '../ui2.dart';
 import '../../sky/sky_clock.dart';
 import '../../sky/sky_model.dart';
@@ -540,11 +540,28 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       final newer = i > 0 ? days[i - 1] : null;
       final l = AppLocalizations.of(c);
       return SwipeSides(
-        onEarlier: older == null ? null : () { _swipeDir = -1; _goDay(older); },
-        onLater: newer == null ? null : () { _swipeDir = 1; _goDay(newer); },
+        key: const ValueKey('sleep-days'),
+        onEarlier: older == null ? null : () => _goDay(older),
+        onLater: newer == null ? null : () => _goDay(newer),
         earlierLabel: l?.metricDetailPreviousDay ?? 'Previous day',
         laterLabel: l?.metricDetailNextDay ?? 'Next day',
-        child: _frame(c, title, body, sub: sub, pinned: pinned),
+        child: pinned == null
+            ? _frame(c, title, body, sub: sub, pinned: pinned)
+            // Swipe up anywhere: a pull past the foot of the page opens the
+            // details, as on Today (owner: the handle alone was not enough).
+            : NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  final over = n.metrics.pixels - n.metrics.maxScrollExtent;
+                  if (over <= 4) {
+                    _pullOpened = false;
+                  } else if (over > 56 && n.dragDetails != null && !_pullOpened) {
+                    _pullOpened = true;
+                    _openDetails(c);
+                  }
+                  return false;
+                },
+                child: _frame(c, title, body, sub: sub, pinned: pinned),
+              ),
       );
     }
     // [pinned] floats above the bottom bar (or the screen's foot) while the
@@ -569,8 +586,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16),
         children: [
-          ScreenTitle(title,
-              trailing: const ProfileAvatar(accent: C.domSleep)),
+          ScreenTitle(title),
           if (sub.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: S.x1, bottom: S.x2),
@@ -921,15 +937,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           switchOutCurve: Curves.easeInCubic,
           layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
           transitionBuilder: (child, anim) {
-            final incoming = child.key == ValueKey(d.day);
-            final from = Offset((incoming ? .18 : -.18) * _swipeDir, 0);
-            return FadeTransition(
-              opacity: anim,
-              child: SlideTransition(
-                position: Tween<Offset>(begin: from, end: Offset.zero).animate(anim),
-                child: child,
-              ),
-            );
+            // The glide itself is the swipe's (SwipeSides); when the new
+            // night's numbers arrive they cross-fade in.
+            return FadeTransition(opacity: anim, child: child);
           },
           child: Column(
             key: ValueKey(d.day),
@@ -1265,9 +1275,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   bool _sheetOpen = false;
 
-  /// Which way the last day swipe went: 1 to a later night, -1 to an earlier
-  /// one; the new night slides in from that side.
-  int _swipeDir = 1;
+  /// A pull past the foot already opened the details; reset once it settles.
+  bool _pullOpened = false;
+
 
   void _openDetails(BuildContext c) {
     // A swipe and the tap that ends it must not stack two sheets.
@@ -3335,7 +3345,9 @@ class _StageLanes extends StatelessWidget {
   }
 }
 
-class _LanesPainter extends CustomPainter {
+class _LanesPainter extends CustomPainter implements GuidePlot {
+  @override
+  Color get guideLineColor => Hypnogram.pigment[SleepStage.light]!;
   final List<(double, double, SleepStage)> runs;
   final double? fajr;
   final Color ink, gold;
@@ -3481,7 +3493,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
   }
 }
 
-class _BreathPainter extends CustomPainter {
+class _BreathPainter extends CustomPainter implements GuideDecoration {
   final ValueNotifier<double> t;
   final double rate;
   final SkyState sky;
