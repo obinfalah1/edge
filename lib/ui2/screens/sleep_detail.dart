@@ -35,7 +35,7 @@ import '../../models/metric.dart';
 import '../profile/devices.dart' show DeviceFilter;
 import '../ui2.dart';
 import '../../sky/sky_clock.dart';
-import '../sukun/sukun_home.dart' show skyDrift;
+import '../sukun/sukun_home.dart' show skyDrift, litMoon;
 import '../sukun/sky_size.dart';
 import '../../sky/sky_model.dart';
 import 'home_screen.dart';
@@ -3595,9 +3595,9 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                       final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
                       return Transform.scale(
                         scale: 1 + .025 * b,
-                        child: Image.asset(
+                        child: litMoon(Image.asset(
                             'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                            width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high),
+                            width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high)),
                       );
                     },
                   ),

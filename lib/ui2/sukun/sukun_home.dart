@@ -400,9 +400,9 @@ class SukunSkyArc extends StatelessWidget {
             size: bodySize,
             child: Transform.rotate(
               angle: a - (waxing ? 0 : math.pi),
-              child: Image.asset(
+              child: litMoon(Image.asset(
                   'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
+                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high)),
             ),
           );
         } else {
@@ -1636,3 +1636,18 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
 
 /// The ink that reads on [paintSkyScene]'s sky at [at]: whether it is dark.
 bool skySceneIsDark(DateTime at) => skyTopIsDark(SkyModel.state(at, SkyDays.on(at), dark: false));
+
+
+/// The moon, lighter (owner, 2026-11-30, on device: its dark side sank into
+/// the night sky and only a sliver showed). The unlit part is lifted to a
+/// soft earthshine grey and the lit part brightened a little, the way a
+/// crescent looks to the eye.
+Widget litMoon(Widget moon) => ColorFiltered(
+      colorFilter: const ColorFilter.matrix([
+        .80, 0, 0, 0, 62, //
+        0, .80, 0, 0, 64, //
+        0, 0, .80, 0, 70, //
+        0, 0, 0, 1, 0,
+      ]),
+      child: moon,
+    );
