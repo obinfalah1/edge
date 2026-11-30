@@ -30,7 +30,8 @@ class SkyArt {
   static const _gold = Color(0xFFE8CFA0);
   static const _goldDeep = Color(0xFF9A7436);
   static const _serif = 'Bodoni 72';
-  static const _serifFallback = ['Sukun Serif', 'Times New Roman'];
+  // Arabic falls through to the system's Arabic faces.
+  static const _serifFallback = ['Sukun Serif', 'SF Arabic', 'Geeza Pro', 'Times New Roman'];
 
   static Future<Directory> _dir() async {
     final d = Directory('${(await getApplicationSupportDirectory()).path}/sky_art');
@@ -63,7 +64,7 @@ class SkyArt {
   }
 
   static void _text(Canvas c, String s, Offset at, double size, Color color,
-      {FontWeight weight = FontWeight.w400, double spacing = 0, bool shadow = true}) {
+      {FontWeight weight = FontWeight.w400, double spacing = 0, bool shadow = true, bool rtl = false}) {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
@@ -77,9 +78,10 @@ class SkyArt {
           shadows: shadow ? const [Shadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 3))] : null,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
     )..layout();
-    tp.paint(c, at);
+    // Right to left: [at].dx is the right edge.
+    tp.paint(c, rtl ? Offset(at.dx - tp.width, at.dy) : at);
   }
 
   /// The square of the picture the small banner thumbnail shows, as
@@ -87,27 +89,33 @@ class SkyArt {
   static Rect thumb = const Rect.fromLTWH(0, 0, 1, 1);
 
   /// The picture: the sky at [at] with [title] large and [line] under it.
-  static Future<Uint8List?> draw(DateTime at, String title, String line, {String eyebrow = 'SUKUN'}) async {
+  static Future<Uint8List?> draw(DateTime at, String title, String line, {String eyebrow = 'SUKUN', bool rtl = false}) async {
     try {
       final rec = ui.PictureRecorder();
       final c = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
-      final words = Rect.fromLTWH(40, 40, _textWidth(title, line), 300);
+      final tw = _textWidth(title, line);
+      // Arabic sits on the right, English on the left.
+      final words = rtl ? Rect.fromLTWH(w - 40 - tw, 40, tw, 300) : Rect.fromLTWH(40, 40, tw, 300);
       final body = paintSkyScene(c, const Size(w, h), at,
           horizonY: h * .68, bodyR: 74, moon: await _moonImage(at), keepClear: words);
       // A square of the picture's height, centred on the body where it fits,
       // and clear of the words when the body is up beside them.
       final side = h * .62;
       var left = (body.dx - side / 2).clamp(0.0, w - side);
-      if (body.dy - side / 2 < words.bottom && left < words.right && words.right + side <= w) left = words.right;
+      if (body.dy - side / 2 < words.bottom) {
+        if (!rtl && left < words.right && words.right + side <= w) left = words.right;
+        if (rtl && left + side > words.left && words.left - side >= 0) left = words.left - side;
+      }
       final top = (body.dy - side / 2).clamp(0.0, h - side);
       thumb = Rect.fromLTWH(left / w, top / h, side / w, side / h);
       // Gold reads on every hour of this sky: bright gold on the dark ones,
       // a deeper gold on the light ones.
       final dark = skySceneIsDark(at);
       final gold = dark ? _gold : _goldDeep;
-      _text(c, eyebrow, const Offset(64, 58), 30, gold.withValues(alpha: .9), weight: FontWeight.w600, spacing: 6, shadow: dark);
-      _text(c, title, const Offset(60, 98), 132, gold, shadow: dark);
-      _text(c, line, const Offset(64, 262), 52, gold.withValues(alpha: .92), shadow: dark);
+      final x = rtl ? w - 64 : 64.0;
+      _text(c, eyebrow, Offset(x, 58), 30, gold.withValues(alpha: .9), weight: FontWeight.w600, spacing: rtl ? 0 : 6, shadow: dark, rtl: rtl);
+      _text(c, title, Offset(rtl ? w - 60 : 60, 98), 132, gold, shadow: dark, rtl: rtl);
+      _text(c, line, Offset(x, 262), 52, gold.withValues(alpha: .92), shadow: dark, rtl: rtl);
       final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
       final png = await img.toByteData(format: ui.ImageByteFormat.png);
       return png?.buffer.asUint8List();
@@ -122,7 +130,7 @@ class SkyArt {
 
   /// Low battery: the sky at [at] with a battery drawn on it, nearly empty,
   /// its last sliver red (owner: it should look like a low battery).
-  static Future<Uint8List?> drawBattery(DateTime at, {double level = .12}) async {
+  static Future<Uint8List?> drawBattery(DateTime at, {double level = .12, bool rtl = false}) async {
     try {
       final rec = ui.PictureRecorder();
       final c = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
@@ -131,7 +139,7 @@ class SkyArt {
       final gold = dark ? _gold : _goldDeep;
       // The battery, on the right, above the sea.
       const bw = 380.0, bh = 180.0;
-      const center = Offset(w * .72, h * .40);
+      final center = Offset(rtl ? w * .30 : w * .72, h * .40);
       final body = Rect.fromCenter(center: center, width: bw, height: bh);
       final shell = RRect.fromRectAndRadius(body, const Radius.circular(40));
       // A soft dark glass behind it so it reads on a bright sky too.
@@ -146,7 +154,8 @@ class SkyArt {
       c.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(body.right + 12, center.dy - 34, 22, 68), const Radius.circular(10)),
           Paint()..color = gold);
-      // The charge left: a red sliver that glows.
+      // The charge left: a red sliver that glows (a battery drains toward its
+      // terminal's far end in either language).
       final inner = body.deflate(26);
       final fill = Rect.fromLTWH(inner.left, inner.top, inner.width * level.clamp(.06, 1.0), inner.height);
       final fr = RRect.fromRectAndRadius(fill, const Radius.circular(18));
@@ -165,9 +174,10 @@ class SkyArt {
           Paint()
             ..color = gold.withValues(alpha: .18)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-      _text(c, 'BAND', const Offset(64, 58), 30, gold.withValues(alpha: .9), weight: FontWeight.w600, spacing: 6, shadow: dark);
-      _text(c, 'Low battery', const Offset(60, 98), 112, gold, shadow: dark);
-      _text(c, 'Charge your band soon', const Offset(64, 238), 48, gold.withValues(alpha: .92), shadow: dark);
+      final x = rtl ? w - 64 : 64.0;
+      _text(c, rtl ? 'السوار' : 'BAND', Offset(x, 58), 30, gold.withValues(alpha: .9), weight: FontWeight.w600, spacing: rtl ? 0 : 6, shadow: dark, rtl: rtl);
+      _text(c, rtl ? 'البطارية منخفضة' : 'Low battery', Offset(rtl ? w - 60 : 60, 98), rtl ? 96 : 112, gold, shadow: dark, rtl: rtl);
+      _text(c, rtl ? 'اشحن السوار قريبًا' : 'Charge your band soon', Offset(x, 238), 48, gold.withValues(alpha: .92), shadow: dark, rtl: rtl);
       // The thumbnail frames the battery.
       const side = h * .62;
       final left = (center.dx - side / 2 + 10).clamp(0.0, w - side);
@@ -184,8 +194,8 @@ class SkyArt {
 
   /// Draw and keep the picture under [name]; returns its file.
   static Future<File?> keep(String name, DateTime at, String title, String line,
-      {String eyebrow = 'SUKUN', bool battery = false}) async {
-    final png = battery ? await drawBattery(at) : await draw(at, title, line, eyebrow: eyebrow);
+      {String eyebrow = 'SUKUN', bool battery = false, bool rtl = false}) async {
+    final png = battery ? await drawBattery(at, rtl: rtl) : await draw(at, title, line, eyebrow: eyebrow, rtl: rtl);
     if (png == null) return null;
     try {
       final d = await _dir();

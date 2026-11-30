@@ -23,6 +23,7 @@
 // Tap routing: a tapped notification's payload (a deep-link route) is pushed onto
 // [taps]; AppState listens and navigates.
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:ui' show Rect;
 import 'sky_art.dart';
 import 'dart:async';
@@ -542,15 +543,25 @@ class NotificationService {
       // Low battery carries the sky picture too (day or night).
       String? art;
       Rect? thumb;
+      var title = await osText(e.title);
+      var body = e.body.isEmpty ? null : await osText(e.body);
       if (e.osId == idLowBattery) {
-        final name = SkyArt.sceneIsNight(DateTime.now()) ? 'battery_night' : 'battery_day';
+        // The notifications' own language (Settings → Notifications).
+        final ar = (await SharedPreferences.getInstance()).getString('sky_lang') == 'ar';
+        final base = SkyArt.sceneIsNight(DateTime.now()) ? 'battery_night' : 'battery_day';
+        final name = ar ? '${base}_ar' : base;
         art = await SkyArt.copyFor(name, id);
         thumb = await SkyArt.thumbFor(name);
+        if (ar) {
+          final pct = RegExp(r'(\d+)%').firstMatch(e.body)?.group(1);
+          title = 'البطارية منخفضة';
+          body = pct == null ? 'اشحن السوار قريبًا.' : 'السوار عند $pct%. اشحنه قريبًا.';
+        }
       }
       await _plugin.show(
         id,
-        await osText(e.title),
-        e.body.isEmpty ? null : await osText(e.body),
+        title,
+        body,
         _details(e.category, attachment: art, thumb: thumb),
         payload: e.route,
       );

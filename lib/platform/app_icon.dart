@@ -21,10 +21,11 @@ import 'package:flutter/services.dart';
 /// The icons compiled into the iOS asset catalog. The wire names are the
 /// `.appiconset` names — `null` is the primary icon: Sukun's Orbit ring, gold
 /// for the morning above and sage for the night below (owner, 2026-11-30).
+///
+/// The old Edge icons are gone (owner, 2026-11-30): Sukun is the only one,
+/// so there is nothing to choose and the Settings row is not drawn.
 enum AppIconChoice {
-  sukun(null, 'Sukun'),
-  colourful('AppIcon', 'Colourful'),
-  blackAndWhite('AppIconBW', 'Black and white');
+  sukun(null, 'Sukun');
 
   const AppIconChoice(this.wireName, this.label);
 
@@ -33,11 +34,7 @@ enum AppIconChoice {
   final String label;
 
   /// The bundled preview of this icon, drawn in the settings row.
-  String get asset => switch (this) {
-        AppIconChoice.colourful => 'assets/images/icon.png',
-        AppIconChoice.blackAndWhite => 'assets/images/icon_bw.png',
-        AppIconChoice.sukun => 'assets/images/icon_sukun.png',
-      };
+  String get asset => 'assets/images/icon_sukun.png';
 
   static AppIconChoice fromWireName(String? name) => AppIconChoice.values
       .firstWhere((c) => c.wireName == name, orElse: () => AppIconChoice.sukun);
@@ -77,6 +74,18 @@ class AppIcon {
     } catch (e) {
       debugPrint('[app_icon] current failed: $e');
       return AppIconChoice.sukun;
+    }
+  }
+
+  /// A phone that had picked one of the old icons goes back to Sukun (they
+  /// are no longer in the app). iOS shows its one icon-changed alert.
+  static Future<void> resetIfAlternate() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      final name = await _ch.invokeMethod<String>('current');
+      if (name != null) await _ch.invokeMethod<bool>('set', {'name': null});
+    } catch (e) {
+      debugPrint('[app_icon] reset failed: $e');
     }
   }
 

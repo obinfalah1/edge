@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'platform/app_icon.dart' show AppIcon;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
 
@@ -194,6 +195,8 @@ Future<void> main() async {
         ),
   );
 
+  // The old Edge icons are gone: a phone still showing one goes back to Sukun.
+  unawaited(AppIcon.resetIfAlternate());
   runApp(
     MultiProvider(
       providers: [

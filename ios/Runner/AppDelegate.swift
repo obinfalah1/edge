@@ -406,7 +406,7 @@ enum ActionBridge {
 /// a cost the UI has to be honest about: iOS puts up its own "You have changed
 /// the icon for OpenStrap" alert on every change, and there is no way to
 /// suppress it. The icons themselves are compiled into the asset catalog
-/// (AppIcon / AppIconBW) and named by ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
+/// (AppIconSukun is the only one now) and named by ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
 /// in the Runner target — nothing here can invent one that was not built in.
 ///
 /// `available` is asked rather than assumed: alternate icons are refused on some

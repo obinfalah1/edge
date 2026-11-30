@@ -739,8 +739,8 @@ dev_dependencies:
 #     `git checkout -- ios/Runner.xcodeproj/project.pbxproj` afterwards: the one
 #     setting it needs to write (APPICON_NAME = AppIcon) is already correct, and
 #     the alternate-icon settings next to it must survive.
-#   · It does NOT generate the alternate icon. AppIconBW.appiconset is built by
-#     hand from assets/images/icon_bw.png at the same slots as AppIcon.
+#   · The iOS icon is AppIconSukun (hand-made light/dark/tinted set); the old
+#     AppIcon and AppIconBW sets were removed (owner, 2026-11-30).
 #
 # adaptive_icon_foreground is a PRE-INSET copy of the icon, not the icon itself.
 # Android composites both layers on a 108 dp canvas and every launcher mask
@@ -750,7 +750,7 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/icon.png"
+  image_path: "assets/images/icon_sukun.png"
   remove_alpha_ios: true
   # The icon's own plate, so the ring the mask leaves around the artwork is the
   # same colour as the artwork's edge rather than the old cream.

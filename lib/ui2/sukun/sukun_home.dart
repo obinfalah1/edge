@@ -1565,7 +1565,11 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
   final a = math.pi * f;
   var body = Offset(size.width / 2 - rad * math.cos(a), horizonY - rad * .92 * math.sin(a));
   if (keepClear != null && keepClear.inflate(bodyR * 1.3).contains(body)) {
-    body = Offset(math.max(body.dx, keepClear.right + bodyR * 1.8), body.dy);
+    // Aside from the words: to their right, or to their left when they are
+    // on the right (Arabic).
+    body = keepClear.center.dx > size.width / 2
+        ? Offset(math.min(body.dx, keepClear.left - bodyR * 2.6), body.dy)
+        : Offset(math.max(body.dx, keepClear.right + bodyR * 1.8), body.dy);
   }
   _SkyPainter(sky, ValueNotifier(SkyAnchor(horizonY, body.dx, body.dy)), false).paint(canvas, size);
   // The sea.

@@ -142,6 +142,7 @@ const Map<String, String> kPrefTypes = {
   'prayer_note_on_asr': 'bool',
   'prayer_note_on_maghrib': 'bool',
   'prayer_note_on_isha': 'bool',
+  'sky_lang': 'string',
   'activity.nap_auto_log_since_sec': 'int',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',

@@ -17,6 +17,7 @@ import SwiftUI
 #if canImport(WidgetKit)
 import WidgetKit
 import CoreLocation
+import AppIntents
 #endif
 
 // MARK: - PREVIEW-BEGIN (plain SwiftUI: also rendered on a Mac for previews)
@@ -43,6 +44,9 @@ struct SkyData {
   var linked: Bool = true
   /// One quiet line saying why, when not linked (which group was tried).
   var note: String = ""
+  /// Arabic words (owner, 2026-11-30: the widget's language is its own
+  /// choice, apart from the app's).
+  var ar: Bool = false
 
   static let empty = SkyData(times: [], hijri: "", fajrNext: nil, fajrEnabled: false, onBand: false,
                              offset: 0, battPct: -1, battDays: -1, rings: [])
@@ -63,6 +67,56 @@ enum SkyLook {
 
   static func serif(_ size: CGFloat, _ w: Font.Weight = .light) -> Font { .system(size: size, weight: w, design: .serif) }
   static func ui(_ size: CGFloat, _ w: Font.Weight = .semibold) -> Font { .system(size: size, weight: w) }
+}
+
+/// The widget's words in English or Arabic. Arabic keeps Western digits
+/// (the owner's choice for Arabic text).
+struct SkyWords {
+  let ar: Bool
+  private static let arNames = ["Fajr": "الفجر", "Sunrise": "الشروق", "Dhuhr": "الظهر", "Asr": "العصر",
+                                "Maghrib": "المغرب", "Isha": "العشاء"]
+  private static let arMonths = ["Muharram": "محرم", "Safar": "صفر", "Rabi I": "ربيع الأول", "Rabi II": "ربيع الآخر",
+                                 "Jumada I": "جمادى الأولى", "Jumada II": "جمادى الآخرة", "Rajab": "رجب",
+                                 "Sha'ban": "شعبان", "Ramadan": "رمضان", "Shawwal": "شوال",
+                                 "Dhu al-Qa'dah": "ذو القعدة", "Dhu al-Hijjah": "ذو الحجة"]
+  var locale: Locale { ar ? Locale(identifier: "ar@numbers=latn") : Locale(identifier: "en_US") }
+  func name(_ n: String) -> String { ar ? (Self.arNames[n] ?? n) : n }
+  func clock(_ d: Date) -> String { let f = DateFormatter(); f.locale = locale; f.dateFormat = "h:mm"; return f.string(from: d) }
+  func meridiem(_ d: Date) -> String {
+    let f = DateFormatter(); f.locale = locale; f.dateFormat = "a"
+    let s = f.string(from: d)
+    return ar ? (s.contains("ص") || s.uppercased() == "AM" ? "ص" : "م") : s
+  }
+  func inLabel(_ n: String) -> String { ar ? "\(name(n)) بعد" : "\(n.uppercased()) IN" }
+  var nextPrayer: String { ar ? "الصلاة القادمة" : "NEXT PRAYER" }
+  func at(_ d: Date) -> String { ar ? "الساعة \(clock(d)) \(meridiem(d))" : "at \(clock(d)) \(meridiem(d))" }
+  var hourUnit: String { ar ? "س" : "h" }
+  var minUnit: String { ar ? "د" : "m" }
+  var minWord: String { ar ? "دقيقة" : "min" }
+  var noTimes: String { ar ? "تظهر مواقيت الصلاة بعد أن يجلبها التطبيق" : "Prayer times appear once the app has fetched them" }
+  var fetching: String { ar ? "جارٍ جلب مواقيت الصلاة…" : "Fetching prayer times…" }
+  var fajrAlarm: String { ar ? "منبه الفجر" : "Fajr alarm" }
+  var off: String { ar ? "متوقف" : "Off" }
+  func onBand(_ m: Int) -> String { ar ? "على السوار · +\(m) د" : "On your band · +\(m) min" }
+  var afterIsha: String { ar ? "يُضبط بعد العشاء" : "Goes on after Isha" }
+  var notYet: String { ar ? "لم يُضبط على السوار بعد" : "Not on the band yet" }
+  var today: String { ar ? "اليوم" : "Today" }
+  var tomorrow: String { ar ? "غدًا" : "Tomorrow" }
+  var prayerTimes: String { ar ? "مواقيت الصلاة" : "Prayer times" }
+  /// Arabic lines that start with a number still read right to left.
+  func rtl(_ s: String) -> String { ar ? "\u{200F}" + s.replacingOccurrences(of: " ", with: " \u{200F}") : s }
+  func ring(_ l: String) -> String {
+    guard ar else { return l.uppercased() }
+    return ["Recovery": "التعافي", "Strain": "الإجهاد", "Sleep": "النوم"][l] ?? l
+  }
+  /// "20 Jumada II 1448" with the month in Arabic.
+  func hijri(_ h: String) -> String {
+    guard ar, !h.isEmpty else { return h }
+    for (en, a) in Self.arMonths.sorted(by: { $0.key.count > $1.key.count }) where h.contains(en) {
+      return h.replacingOccurrences(of: en, with: a)
+    }
+    return h
+  }
 }
 
 /// The sky at a moment: the same phases and colours as the app's Today sky.
@@ -232,10 +286,12 @@ struct SkySea: View {
 struct SkyArc: View {
   let sky: SkyState
   var bodySize: CGFloat = 22
+  /// How much sea shows under the horizon.
+  var sea: CGFloat = 2
   var body: some View {
     GeometryReader { geo in
       let w = geo.size.width, h = geo.size.height
-      let horizon = h - 2
+      let horizon = h - sea
       let r = min(w / 2 - 4, horizon - bodySize / 2)
       let point: (Double) -> CGPoint = { f in
         let a = Double.pi * f
@@ -302,26 +358,27 @@ struct SkyCountdown: View {
   let now: Date
   let sky: SkyState
   var big: CGFloat = 54
+  var words = SkyWords(ar: false)
   var body: some View {
     let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
     let h = left / 60, m = left % 60
     VStack(alignment: .leading, spacing: 0) {
-      Text("\(next.name.uppercased()) IN")
+      Text(words.inLabel(next.name))
         .font(SkyLook.ui(big < 40 ? 9 : 10, .bold)).tracking(1.8).foregroundStyle(sky.accent)
       HStack(alignment: .firstTextBaseline, spacing: 1) {
         if h > 0 {
           Text("\(h)").font(SkyLook.serif(big))
-          Text("h").font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55).padding(.trailing, 4)
+          Text(words.hourUnit).font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55).padding(.trailing, 4)
           Text(String(format: "%02d", m)).font(SkyLook.serif(big))
-          Text("m").font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55)
+          Text(words.minUnit).font(SkyLook.serif(big * 0.32, .medium)).opacity(0.55)
         } else {
           Text("\(m)").font(SkyLook.serif(big * 1.15))
-          Text("min").font(SkyLook.serif(big * 0.38)).opacity(0.55).padding(.leading, 3)
+          Text(words.minWord).font(SkyLook.serif(big * 0.38)).opacity(0.55).padding(.leading, 3)
         }
       }
       .foregroundStyle(sky.ink)
       .lineLimit(1).minimumScaleFactor(0.5)
-      Text("at \(skyClock(next.at)) \(skyMeridiem(next.at))")
+      Text(words.at(next.at))
         .font(SkyLook.ui(big < 40 ? 10 : 11)).foregroundStyle(sky.ink.opacity(0.7))
     }
   }
@@ -333,14 +390,15 @@ struct SkyRail: View {
   let sky: SkyState
   let now: Date
   var compact = false
+  var words = SkyWords(ar: false)
   var body: some View {
     let today = times.filter { !$0.sunrise && Calendar.current.isDate($0.at, inSameDayAs: now) }
     HStack(spacing: 0) {
       ForEach(Array(today.enumerated()), id: \.offset) { _, t in
         let lit = t.name == next
         VStack(spacing: 1) {
-          Text(t.name).font(SkyLook.ui(compact ? 9 : 10.5, .bold))
-          Text(skyClock(t.at)).font(SkyLook.serif(compact ? 13 : 15, .medium))
+          Text(words.name(t.name)).font(SkyLook.ui(compact ? 9 : 10.5, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+          Text(words.clock(t.at)).font(SkyLook.serif(compact ? 13 : 15, .medium))
         }
         .foregroundStyle(lit ? SkyLook.onGold : sky.ink.opacity(t.at < now && !lit ? 0.62 : 0.82))
         .frame(maxWidth: .infinity)
@@ -365,6 +423,7 @@ struct SkyStone: View {
   let ring: SkyRing
   let sky: SkyState
   var size: CGFloat = 34
+  var words = SkyWords(ar: false)
   var body: some View {
     VStack(spacing: 3) {
       ZStack {
@@ -379,7 +438,7 @@ struct SkyStone: View {
           .minimumScaleFactor(0.6).lineLimit(1).padding(3)
       }
       .frame(width: size, height: size)
-      Text(ring.label.uppercased()).font(SkyLook.ui(7, .heavy)).tracking(1)
+      Text(words.ring(ring.label)).font(SkyLook.ui(7, .heavy)).tracking(words.ar ? 0 : 1)
         .foregroundStyle(sky.light ? sky.ink.opacity(0.6) : ring.color).lineLimit(1)
     }
   }
@@ -390,17 +449,18 @@ struct SkyFajrRow: View {
   let sky: SkyState
   let now: Date
   var body: some View {
+    let words = SkyWords(ar: data.ar)
     HStack(spacing: 10) {
       Circle().fill(LinearGradient(colors: [SkyLook.emberLight, SkyLook.emberDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
         .frame(width: 34, height: 34)
         .overlay(Image(systemName: "alarm").font(.system(size: 15, weight: .semibold)).foregroundStyle(SkyLook.c(0x1A0E05)))
         .shadow(color: SkyLook.ember.opacity(0.5), radius: 8)
       VStack(alignment: .leading, spacing: 1) {
-        Text("Fajr alarm").font(SkyLook.serif(16, .medium)).foregroundStyle(sky.ink)
+        Text(words.fajrAlarm).font(SkyLook.serif(16, .medium)).foregroundStyle(sky.ink)
         HStack(spacing: 5) {
           Circle().fill(data.fajrEnabled && (data.onBand || data.afterPrayer) ? SkyLook.mint : SkyLook.champagne).frame(width: 6, height: 6)
-          Text(!data.fajrEnabled ? "Off" : (data.onBand ? "On your band · +\(data.offset) min"
-                                          : data.afterPrayer ? "Goes on after Isha" : "Not on the band yet"))
+          Text(!data.fajrEnabled ? words.off : (data.onBand ? words.onBand(data.offset)
+                                          : data.afterPrayer ? words.afterIsha : words.notYet))
             .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.62)).lineLimit(1)
         }
       }
@@ -408,10 +468,10 @@ struct SkyFajrRow: View {
       if data.fajrEnabled, let at = data.fajrNext {
         VStack(alignment: .trailing, spacing: 0) {
           HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(skyClock(at)).font(SkyLook.serif(24, .regular))
-            Text(skyMeridiem(at)).font(SkyLook.ui(9, .bold)).opacity(0.6)
+            Text(words.clock(at)).font(SkyLook.serif(24, .regular))
+            Text(words.meridiem(at)).font(SkyLook.ui(9, .bold)).opacity(0.6)
           }
-          Text(Calendar.current.isDate(at, inSameDayAs: now) ? "Today" : "Tomorrow")
+          Text(Calendar.current.isDate(at, inSameDayAs: now) ? words.today : words.tomorrow)
             .font(SkyLook.ui(9, .bold)).opacity(0.5)
         }
         .foregroundStyle(sky.ink)
@@ -432,36 +492,61 @@ struct SkyWidgetFace: View {
   let family: SkyFamily
 
   var body: some View {
+    face.environment(\.layoutDirection, data.ar ? .rightToLeft : .leftToRight)
+      .environment(\.locale, SkyWords(ar: data.ar).locale)
+  }
+
+  /// The sun or moon on its arc, drawn left to right whatever the language
+  /// (east is on the left of the arc either way).
+  private func arc(_ sky: SkyState, _ size: CGFloat, sea: CGFloat = 2) -> some View {
+    SkyArc(sky: sky, bodySize: size, sea: sea).environment(\.layoutDirection, .leftToRight)
+  }
+
+  @ViewBuilder private var face: some View {
     let sky = SkyState.at(now, data.times)
     let next = SkyModelNext.after(now, data.times)
+    let words = SkyWords(ar: data.ar)
     switch family {
     case .small:
       VStack(alignment: .leading, spacing: 0) {
-        if let next { SkyCountdown(next: next, now: now, sky: sky, big: 36) } else { noTimes(sky) }
+        if let next { SkyCountdown(next: next, now: now, sky: sky, big: 36, words: words) } else { noTimes(sky) }
         Spacer(minLength: 0)
-        SkyArc(sky: sky, bodySize: 18).frame(height: 66)
+        arc(sky, 18).frame(height: 66)
       }
       .padding(14)
     case .medium:
+      // A prayer counter (owner, 2026-11-30): the next prayer and a live
+      // countdown to it, the sun or moon where it is now, all five times.
       VStack(spacing: 8) {
-        HStack(alignment: .top) {
-          if let next { SkyCountdown(next: next, now: now, sky: sky, big: 46) } else { noTimes(sky) }
-          Spacer(minLength: 6)
-          HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 34) } }
+        HStack(alignment: .top, spacing: 8) {
+          if let next {
+            VStack(alignment: .leading, spacing: 1) {
+              Text(data.hijri.isEmpty ? words.nextPrayer : "\(words.nextPrayer) · \(words.hijri(data.hijri))")
+                .font(SkyLook.ui(9, .bold)).tracking(words.ar ? 0 : 1.4).foregroundStyle(sky.accent).lineLimit(1)
+                .minimumScaleFactor(0.7)
+              Text(words.name(next.name)).font(SkyLook.serif(28, .regular)).foregroundStyle(sky.ink).lineLimit(1)
+              Text(next.at, style: .timer)
+                .font(SkyLook.serif(24, .light)).monospacedDigit().foregroundStyle(sky.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
+              Text(words.at(next.at)).font(SkyLook.ui(10)).foregroundStyle(sky.ink.opacity(0.7))
+            }
+          } else { noTimes(sky) }
+          Spacer(minLength: 4)
+          arc(sky, 22).frame(width: 140, height: 76).clipped()
         }
         Spacer(minLength: 0)
-        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, compact: true)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, compact: true, words: words)
       }
       .padding(14)
     case .large:
       VStack(spacing: 10) {
         HStack(alignment: .top) {
-          if let next { SkyCountdown(next: next, now: now, sky: sky, big: 54) } else { noTimes(sky) }
+          if let next { SkyCountdown(next: next, now: now, sky: sky, big: 54, words: words) } else { noTimes(sky) }
           Spacer(minLength: 6)
-          HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 36) } }
+          HStack(spacing: 8) { ForEach(Array(data.rings.enumerated()), id: \.offset) { SkyStone(ring: $1, sky: sky, size: 36, words: words) } }
         }
-        SkyArc(sky: sky, bodySize: 26).frame(maxHeight: .infinity)
-        SkyRail(times: data.times, next: next?.name, sky: sky, now: now)
+        arc(sky, 26).frame(maxHeight: .infinity)
+        SkyRail(times: data.times, next: next?.name, sky: sky, now: now, words: words)
         if data.linked { SkyFajrRow(data: data, sky: sky, now: now) }
         if !data.note.isEmpty {
           Text(data.note).font(SkyLook.ui(9)).foregroundStyle(sky.ink.opacity(0.45)).lineLimit(2)
@@ -472,21 +557,21 @@ struct SkyWidgetFace: View {
       if let next {
         let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
         VStack(alignment: .leading, spacing: 0) {
-          Text("\(next.name.uppercased()) IN").font(SkyLook.ui(10, .bold)).tracking(1.2)
-          Text(left >= 60 ? "\(left / 60)h \(String(format: "%02d", left % 60))m" : "\(left) min")
+          Text(words.inLabel(next.name)).font(SkyLook.ui(10, .bold)).tracking(words.ar ? 0 : 1.2)
+          Text(words.rtl(left >= 60 ? "\(left / 60)\(words.hourUnit) \(String(format: "%02d", left % 60))\(words.minUnit)" : "\(left) \(words.minWord)"))
             .font(SkyLook.serif(24, .regular))
-          Text("at \(skyClock(next.at)) \(skyMeridiem(next.at))").font(SkyLook.ui(11)).opacity(0.75)
+          Text(words.at(next.at)).font(SkyLook.ui(11)).opacity(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       } else {
-        Text("Prayer times appear once the app has fetched them").font(SkyLook.ui(11))
+        Text(words.noTimes).font(SkyLook.ui(11))
       }
     case .circular:
       if let next {
         let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
         VStack(spacing: 0) {
-          Text(next.name).font(SkyLook.ui(9, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-          Text(left >= 60 ? "\(left / 60)h\(String(format: "%02d", left % 60))" : "\(left)m")
+          Text(words.name(next.name)).font(SkyLook.ui(9, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+          Text(words.rtl(left >= 60 ? "\(left / 60)\(words.hourUnit) \(String(format: "%02d", left % 60))" : "\(left)\(words.minUnit)"))
             .font(SkyLook.serif(16, .medium)).minimumScaleFactor(0.6)
         }
       } else {
@@ -495,15 +580,18 @@ struct SkyWidgetFace: View {
     case .inline:
       if let next {
         let left = max(0, Int(next.at.timeIntervalSince(now) / 60))
-        Text("\(next.name) in \(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left) min") · \(skyClock(next.at))")
+        Text(words.ar
+             ? words.rtl("\(words.name(next.name)) بعد \(left >= 60 ? "\(left / 60)س \(left % 60)د" : "\(left) دقيقة") · \(words.clock(next.at))")
+             : "\(next.name) in \(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left) min") · \(skyClock(next.at))")
       } else {
-        Text("Prayer times")
+        Text(words.prayerTimes)
       }
     }
   }
 
   private func noTimes(_ sky: SkyState) -> some View {
-    Text(data.linked ? "Prayer times appear once the app has fetched them" : "Fetching prayer times…")
+    let words = SkyWords(ar: data.ar)
+    return Text(data.linked ? words.noTimes : words.fetching)
       .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.75))
   }
 }
@@ -565,18 +653,54 @@ struct SkyEntry: TimelineEntry {
   let data: SkyData
 }
 
-struct SkyProvider: TimelineProvider {
+/// The widget's own language (owner, 2026-11-30: chosen apart from the
+/// app's). "Same as the app" follows the choice in the app's Settings,
+/// which only reaches the widget while the app can share data with it.
+enum SkyLangOption: String, AppEnum {
+  case app, english, arabic
+  static var typeDisplayRepresentation: TypeDisplayRepresentation { "Language" }
+  static var caseDisplayRepresentations: [SkyLangOption: DisplayRepresentation] {
+    [.app: "Same as the app's choice", .english: "English", .arabic: "العربية"]
+  }
+}
+
+struct SkyConfigIntent: WidgetConfigurationIntent {
+  static var title: LocalizedStringResource { "Sky" }
+  static var description: IntentDescription { IntentDescription("Choose the widget's language.") }
+  @Parameter(title: "Language", default: .app) var language: SkyLangOption
+}
+
+extension SkyConfigIntent {
+  var arabic: Bool {
+    switch language {
+    case .english: return false
+    case .arabic: return true
+    case .app: return UserDefaults(suiteName: SW.appGroup)?.string(forKey: "sky_lang") == "ar"
+    }
+  }
+}
+
+struct SkyProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> SkyEntry { SkyEntry(date: Date(), data: SkyStore.placeholder) }
 
-  func getSnapshot(in context: Context, completion: @escaping (SkyEntry) -> Void) {
-    let data = context.isPreview ? SkyStore.placeholder : SkyStore.read()
-    completion(SkyEntry(date: Date(), data: data))
+  func snapshot(for configuration: SkyConfigIntent, in context: Context) async -> SkyEntry {
+    var data = context.isPreview ? SkyStore.placeholder : SkyStore.read()
+    data.ar = configuration.arabic
+    return SkyEntry(date: Date(), data: data)
+  }
+
+  func timeline(for configuration: SkyConfigIntent, in context: Context) async -> Timeline<SkyEntry> {
+    await withCheckedContinuation { done in
+      getTimeline(ar: configuration.arabic) { done.resume(returning: $0) }
+    }
   }
 
   /// One entry a minute for the next hour: the countdown ticks, the next
   /// prayer rolls over and the sky changes phase without the app running.
-  func getTimeline(in context: Context, completion: @escaping (Timeline<SkyEntry>) -> Void) {
-    func finish(_ data: SkyData) {
+  func getTimeline(ar: Bool, completion: @escaping (Timeline<SkyEntry>) -> Void) {
+    func finish(_ d: SkyData) {
+      var data = d
+      data.ar = ar
       let start = Calendar.current.date(bySetting: .second, value: 0, of: Date()) ?? Date()
       let entries = (0..<60).map { SkyEntry(date: start.addingTimeInterval(Double($0) * 60), data: data) }
       completion(Timeline(entries: entries, policy: .after(start.addingTimeInterval(3600))))
@@ -587,7 +711,7 @@ struct SkyProvider: TimelineProvider {
     // the widget fetches the prayer times itself, for this phone's location.
     var own = shared
     own.linked = false
-    own.note = "Times fetched by the widget · app data not shared (\(SW.appGroup))"
+    own.note = ar ? "" : "Times fetched by the widget · app data not shared (\(SW.appGroup))"
     if let cached = SkyOwnTimes.cached(for: Date()) {
       own.times = cached.times
       own.hijri = cached.hijri
@@ -631,7 +755,7 @@ struct OpenStrapSkyWidget: Widget {
   let kind: String = "OpenStrapSkyWidget"
 
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: SkyProvider()) { entry in
+    AppIntentConfiguration(kind: kind, intent: SkyConfigIntent.self, provider: SkyProvider()) { entry in
       OpenStrapSkyWidgetEntryView(entry: entry)
     }
     .configurationDisplayName("Sky")

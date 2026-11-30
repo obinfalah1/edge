@@ -548,6 +548,17 @@ class WidgetService {
     } catch (_) {/* widgets unavailable / not configured yet — ignore */}
   }
 
+  /// The Sky widget's language when it is set to follow the app's choice
+  /// (Settings → Notifications). Reaches it only where the app can share
+  /// data with the widget.
+  static Future<void> setSkyLanguage(bool arabic) async {
+    try {
+      await init();
+      await HomeWidget.saveWidgetData<String>('sky_lang', arabic ? 'ar' : 'en');
+      await HomeWidget.updateWidget(iOSName: _skyIOSName, androidName: _skyAndroidName);
+    } catch (_) {}
+  }
+
   /// Tell the iOS widget + Live Activity which appearance the app is rendering
   /// (Ember on Paper vs Char) so those native surfaces match — including when the
   /// user overrides the OS in-app. Reloads the home widget immediately; the Live

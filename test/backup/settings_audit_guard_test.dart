@@ -28,7 +28,7 @@ const _mustTravel = {
   'prayer_buzz_on_isha', 'prayer_buzz_offset_min', 'prayer_buzz_count',
   'prayer_buzz_master', 'sky_body_size',
   'prayer_note_on_fajr', 'prayer_note_on_dhuhr', 'prayer_note_on_asr',
-  'prayer_note_on_maghrib', 'prayer_note_on_isha',
+  'prayer_note_on_maghrib', 'prayer_note_on_isha', 'sky_lang',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
   'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',

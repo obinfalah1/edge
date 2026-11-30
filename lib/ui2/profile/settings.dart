@@ -966,7 +966,7 @@ class MoreSettingsView extends StatelessWidget {
                           l?.settingsClockFormat12h ?? clockFormat.label,
                       },
                       onTap: onCycleClockFormat),
-                  if (appIcon != null)
+                  if (appIcon != null && AppIconChoice.values.length > 1)
                     _IconRow(chosen: appIcon!, onPick: onPickIcon),
                   // Opt-in, and it says what it does rather than what it is
                   // about — "Cycle tracking" alone leaves you guessing whether
@@ -1339,6 +1339,12 @@ class NotificationSettingsView extends StatelessWidget {
                             chevron: false,
                             toggleRow: true,
                             onTap: () => PrayerNoteSettings.instance.set(pr, !PrayerNoteSettings.instance.isOn(pr))),
+                      // Their language and the Sky widget's, apart from the
+                      // app's (owner, 2026-11-30).
+                      SetRow(LucideIcons.languages, C.champagneDeep, 'Widget and notification language',
+                          sub: 'The app itself stays in English',
+                          value: PrayerNoteSettings.instance.arabic ? 'العربية' : 'English',
+                          onTap: () => PrayerNoteSettings.instance.setArabic(!PrayerNoteSettings.instance.arabic)),
                       // Try any of them now (owner: pick which to test).
                       SetRow(LucideIcons.bellRing, C.champagneDeep, 'Send a test notification',
                           sub: 'Pick one. It arrives in 5 seconds: lock your phone to see it as it will come',
