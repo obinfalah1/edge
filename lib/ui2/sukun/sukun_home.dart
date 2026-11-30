@@ -908,7 +908,12 @@ class SukunVitals extends StatelessWidget {
 
 /// The sea's colour just under the horizon and its deep colour below.
 (Color, Color) seaColors(SkyState sky) {
-  if (sky.isNight) return (O.waterTop, O.waterBottom);
+  if (sky.isNight) {
+    // Night water mirrors the night sky: its horizon colour at the line,
+    // falling to near-black toward the viewer.
+    final deep = Color.lerp(sky.colors.zenith, O.ink0, .55)!;
+    return (Color.lerp(sky.colors.horizon, deep, .35)!, deep);
+  }
   final glow = sky.horizonGlow;
   final deep = Color.lerp(sky.light ? O.seaDay : O.seaDusk, O.seaDusk, glow)!;
   // Water mirrors the sky at the horizon: at sunset it holds the gold.
@@ -1061,7 +1066,7 @@ class _SeaPainter extends CustomPainter {
     }
 
     // Ripples: small and packed at the horizon, longer and looser up close.
-    final lit = Color.lerp(sky.colors.horizon, C.white, sky.isNight ? .1 : .45)!;
+    final lit = sky.isNight ? Color.lerp(sky.colors.horizon, O.pearl, .45)! : Color.lerp(sky.colors.horizon, C.white, .45)!;
     final shade = Color.lerp(deep, O.ink0, .5)!;
     final pt = Paint()..strokeCap = StrokeCap.round;
     for (final f in _ripples) {
@@ -1076,7 +1081,7 @@ class _SeaPainter extends CustomPainter {
         ..strokeWidth = .45 + 1.5 * s
         ..color = f.dark
             ? shade.withValues(alpha: .34 * shimmer * (.5 + .5 * s))
-            : lit.withValues(alpha: (sky.isNight ? .10 : .22) * shimmer * (.6 + .4 * s));
+            : lit.withValues(alpha: (sky.isNight ? .16 : .22) * shimmer * (.6 + .4 * s));
       canvas.drawLine(Offset(x, y), Offset(x + len, y), pt);
     }
 
@@ -1093,7 +1098,7 @@ class _SeaPainter extends CustomPainter {
         band * .11,
         Paint()
           ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(colors: [col.withValues(alpha: warm ? .14 + .06 * glow : .12), col.withValues(alpha: 0)])
+          ..shader = RadialGradient(colors: [col.withValues(alpha: warm ? .14 + .06 * glow : .2), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: Offset.zero, radius: band * .11)));
     canvas.restore();
     final sp = Paint()
@@ -1105,12 +1110,12 @@ class _SeaPainter extends CustomPainter {
       final x = glintX + f.off * spread + math.sin(time * .6 + f.phase) * 1.5 * (.3 + d);
       final y = 1 + d * band;
       final len = (2 + 16 * d) * f.len;
-      final on = .3 + .7 * math.pow(math.max(0, math.sin(time * (1.4 + f.len) + f.phase)), 3).toDouble();
+      final on = (warm ? .3 : .5) + (warm ? .7 : .5) * math.pow(math.max(0, math.sin(time * (1.4 + f.len) + f.phase)), 3).toDouble();
       final fade = 1 - f.off.abs() * .85;
       final c2 = warm ? Color.lerp(col, O.sunsetRed, d * glow)! : col;
       sp
         ..strokeWidth = .6 + 1.6 * d
-        ..color = c2.withValues(alpha: (warm ? .95 : .75) * on * fade * (1 - d * .45));
+        ..color = c2.withValues(alpha: (warm ? .95 : .9) * on * fade * (1 - d * .45));
       canvas.drawLine(Offset(x - len / 2, y), Offset(x + len / 2, y), sp);
     }
   }
