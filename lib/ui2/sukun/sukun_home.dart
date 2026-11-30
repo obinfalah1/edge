@@ -44,7 +44,8 @@ class _SkyPainter extends CustomPainter {
             stops: const [0, 0.38, 0.62, 1],
           ).createShader(r));
     // Stars: fixed positions, fading out as the sky brightens.
-    final starAlpha = (1 - sky.daylight * 2.2).clamp(0.0, 1.0);
+    // Stars only at night: a dark-mode morning is dark too, but not starry.
+    final starAlpha = sky.isNight ? (1 - sky.daylight * 2.2).clamp(0.0, 1.0) : 0.0;
     if (starAlpha > 0) {
       final rnd = math.Random(7);
       final paint = Paint();
@@ -59,7 +60,7 @@ class _SkyPainter extends CustomPainter {
     }
     // Observatory: by night the bottom of the sky (behind the tab bar) is the
     // same dark water the arc lays from its horizon down.
-    if (!sky.light) {
+    if (sky.isNight) {
       final w = Rect.fromLTRB(0, size.height * 0.7, size.width, size.height);
       canvas.drawRect(
           w,
@@ -219,7 +220,7 @@ class SukunSkyArc extends StatelessWidget {
           // Observatory: by night the land below the horizon is dark water,
           // from the horizon line down past the bottom of the screen, so the
           // rail, the card and the tab bar sit on near-black as in FigCraft.
-          if (!sky.light)
+          if (sky.isNight)
             Positioned(
               left: -S.x16,
               right: -S.x16,

@@ -148,9 +148,11 @@ class SkyModel {
     SkyPhase.night: SkyColors(Color(0xFF02070A), Color(0xFF061A20), Color(0xFF0D2C33)),
     SkyPhase.fajr: SkyColors(Color(0xFF060C20), Color(0xFF161F45), Color(0xFF4A4570)),
     SkyPhase.dawn: SkyColors(Color(0xFF141F3D), Color(0xFF4B4A6E), Color(0xFFC88E78)),
-    SkyPhase.morning: SkyColors(Color(0xFF0B2329), Color(0xFF12333A), Color(0xFF2E4B4B)),
-    SkyPhase.noon: SkyColors(Color(0xFF0A2127), Color(0xFF10303A), Color(0xFF21434A)),
-    SkyPhase.afternoon: SkyColors(Color(0xFF0D2226), Color(0xFF1A3236), Color(0xFF4C4333)),
+    // Dark mode by day: a deep morning blue, not teal (owner, 2026-11-30:
+    // "it's morning so why green").
+    SkyPhase.morning: SkyColors(Color(0xFF0D1F3F), Color(0xFF1A3563), Color(0xFF4A6A93)),
+    SkyPhase.noon: SkyColors(Color(0xFF0B1C3A), Color(0xFF17325D), Color(0xFF3A5D88)),
+    SkyPhase.afternoon: SkyColors(Color(0xFF0F1C38), Color(0xFF223659), Color(0xFF6A5A5E)),
     SkyPhase.sunset: SkyColors(Color(0xFF1E2744), Color(0xFF6E5058), Color(0xFFD98A5A)),
     SkyPhase.dusk: SkyColors(Color(0xFF0A1530), Color(0xFF272A50), Color(0xFF775066)),
   };

@@ -2506,6 +2506,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                     color: C.blue, onTap: () => go(c, const SleepDetail())),
               ]),
             ])),
+            // A taller phone's extra height goes to the sky above the arc, so
+            // the arc, the prayer rail and the Fajr card sit low on the screen
+            // instead of leaving dead space under "Your day".
+            const Spacer(),
             SizedBox(
                 height: MediaQuery.sizeOf(c).height < 840 ? 140 : 191,
                 child: SukunSkyArc(sky: sky, now: now, marks: _arcMarks(sky, day))),
@@ -2531,7 +2535,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 onTap: () => go(c, const HomeScreen(details: true)),
               ),
             )),
-            const Spacer(),
             const SizedBox(height: S.x4),
           ]);
         },

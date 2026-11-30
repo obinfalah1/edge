@@ -1650,7 +1650,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         },
         child: SizedBox(
           height: height,
-          child: Stack(children: [
+          // Not clipped: the Fajr label sits just above the lanes.
+          child: Stack(clipBehavior: Clip.none, children: [
             // One painter per watched stretch, laid out by its width in
             // columns, with nothing at all where the band was not recording.
             // Every painter gets the same height, so the four lanes stay on the
@@ -1672,37 +1673,47 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               // centred on it (an Align would put the box's centre at
               // 32 + f × (width − 64), off by up to 25 pt near the ends).
               Positioned.fill(child: LayoutBuilder(builder: (c, box) => Stack(clipBehavior: Clip.none, children: [
+              // The sun dot on the lanes' top edge with its label beside it
+              // (left of it late in the night, so it never meets the chart's
+              // "stage" key), and a fading line down through the lanes.
               Positioned(
-                left: f * box.maxWidth - 32,
+                left: f * box.maxWidth - .6,
                 top: 0,
                 bottom: 0,
+                width: 1.2,
                 child: IgnorePointer(
-                  child: SizedBox(
-                    width: 64,
-                    height: double.infinity,
-                    child: Column(children: [
-                      Text(label, maxLines: 1, style: FO.tab.copyWith(color: O.ember)),
-                      const SizedBox(height: 2),
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle, gradient: O.emberFill, boxShadow: O.glow(O.ember, a: .9, r: 10)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [O.ember.withValues(alpha: .8), O.clear],
                       ),
-                      Expanded(
-                        child: Container(
-                          width: 1.5,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [O.ember, O.clear],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ]),
+                    ),
                   ),
+                ),
+              ),
+              Positioned(
+                top: -11,
+                left: f > .6 ? null : f * box.maxWidth - 4.5,
+                right: f > .6 ? box.maxWidth - f * box.maxWidth - 4.5 : null,
+                child: IgnorePointer(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (f > .6) ...[
+                      Text(label, maxLines: 1, style: FO.tab.copyWith(color: O.ember, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: S.x1),
+                    ],
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle, gradient: O.emberFill, boxShadow: O.glow(O.ember, a: .9, r: 10)),
+                    ),
+                    if (f <= .6) ...[
+                      const SizedBox(width: S.x1),
+                      Text(label, maxLines: 1, style: FO.tab.copyWith(color: O.ember, fontWeight: FontWeight.w800)),
+                    ],
+                  ]),
                 ),
               ),
               ]))),

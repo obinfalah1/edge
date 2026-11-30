@@ -1622,9 +1622,9 @@ class StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    // Observatory: glass like every other card (FigCraft), not a solid slab.
     return Surface(
       elevation: 0,
-      color: p.card2,
       onTap: onFix,
       semanticLabel:
           '${uiText(c, what)}. ${presentationText(AppLocalizations.of(c), why)}. ${presentationText(AppLocalizations.of(c), fix)}'
