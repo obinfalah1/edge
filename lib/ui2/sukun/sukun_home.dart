@@ -17,6 +17,7 @@ import '../../weather/weather.dart';
 import '../theme.dart';
 import '../grammar.dart';
 import '../observatory.dart';
+import 'sky_size.dart';
 
 /// The sky behind the whole Home tab: gradient, stars by night, and the warm
 /// glow on the side of the sky where the sun is low.
@@ -379,15 +380,19 @@ class SukunSkyArc extends StatelessWidget {
   /// 0..1: how much cloud hides the sun or moon (an overcast or rainy sky).
   final double veil;
 
+  /// Previews set the arc's sun and moon size; otherwise the Settings choice.
+  @visibleForTesting
+  static double? debugSkyArcScale;
+
   @override
   Widget build(BuildContext c) {
     return ExcludeSemantics(
-      child: LayoutBuilder(builder: (c, box) {
+      child: ValueListenableBuilder(valueListenable: skyBodySize, builder: (c, _, _) => LayoutBuilder(builder: (c, box) {
         final size = Size(box.maxWidth, box.maxHeight);
         final g = _ArcGeometry(size);
         final f = sky.arcProgress;
         final pos = g.point(f);
-        final bodySize = sky.isNight ? 46.0 : 52.0;
+        final bodySize = (sky.isNight ? 46.0 : 52.0) * (debugSkyArcScale ?? skyBodySize.value.today);
         final Widget body;
         if (sky.isNight) {
           // Moon lit on the side facing the sun (below the horizon on the
@@ -457,7 +462,7 @@ class SukunSkyArc extends StatelessWidget {
             ),
           ),
         ]);
-      }),
+      })),
     );
   }
 }

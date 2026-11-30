@@ -37,6 +37,7 @@ import '../profile/devices.dart' show DeviceFilter;
 import '../ui2.dart';
 import '../../sky/sky_clock.dart';
 import '../sukun/sukun_home.dart' show skyDrift;
+import '../sukun/sky_size.dart';
 import '../../sky/sky_model.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
@@ -485,10 +486,11 @@ class SleepDetail extends StatefulWidget {
   @visibleForTesting
   static bool debugDetailsInline = false;
 
-  /// Size of the breathing sun and moon (1 = the owner's pick, the larger
-  /// of the three shown on 2026-11-30); for previews.
+  /// Size of the breathing sun and moon; previews set it, otherwise the
+  /// Settings choice (Large = 1, the owner's pick on 2026-11-30).
   @visibleForTesting
-  static double debugSkyScale = 1;
+  static double? debugSkyScale;
+  static double get skyScale => debugSkyScale ?? skyBodySize.value.sleep;
 
   final SleepData? data;
 
@@ -3579,7 +3581,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
   Widget build(BuildContext c) {
     final p = P.of(c);
     return ListenableBuilder(
-      listenable: SkyClock.instance,
+      listenable: Listenable.merge([SkyClock.instance, skyBodySize]),
       builder: (c, _) {
         final now = SkyClock.instance.now;
         final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
@@ -3587,7 +3589,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
         return ExcludeSemantics(
           child: SizedBox(
             width: double.infinity,
-            height: 162 + (SleepDetail.debugSkyScale - 1) * 110,
+            height: 162 + (SleepDetail.skyScale - 1) * 110,
             // No clip: the glow must spill past the box, or its top edge
             // shows as a straight line above the sun (owner, on device).
             child: Builder(builder: (c) {
@@ -3613,7 +3615,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                         scale: 1 + .025 * b,
                         child: Image.asset(
                             'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                            width: 110 * SleepDetail.debugSkyScale, height: 110 * SleepDetail.debugSkyScale, filterQuality: FilterQuality.high),
+                            width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high),
                       );
                     },
                   ),
@@ -3655,7 +3657,7 @@ class _BreathPainter extends CustomPainter implements GuideDecoration {
             .createShader(Rect.fromCircle(center: at, radius: r)));
     if (sky.isNight) {
       // A wide soft halo that breathes, and a few stars twinkling slowly.
-      final k = SleepDetail.debugSkyScale;
+      final k = SleepDetail.skyScale;
       glow(c, (120 + 16 * b) * k, O.pearl, .16 + .12 * b);
       final rnd = math.Random(9);
       for (var i = 0; i < 9; i++) {
@@ -3685,7 +3687,7 @@ class _BreathPainter extends CustomPainter implements GuideDecoration {
     // the bottom line was right).
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(-size.width, -size.height, size.width * 2, horizon));
-    final k = SleepDetail.debugSkyScale;
+    final k = SleepDetail.skyScale;
     // The same size as the moon (110 pt across), glow to match (owner).
     glow(sun, (165 + 22 * b) * k, halo, .30 + .18 * b);
     glow(sun, (92 + 10 * b) * k, core, .55 + .2 * b);

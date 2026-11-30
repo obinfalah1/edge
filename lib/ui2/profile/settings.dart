@@ -1,4 +1,5 @@
 import '../../l10n/display_text.dart';
+import '../sukun/sky_size.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
 //
@@ -945,6 +946,14 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsUnitsRowTitle ?? 'Units',
                       value: units, onTap: onCycleUnits),
                   // No Appearance row: the app follows the time of day.
+                  // Sun and moon size on Today and Sleep (owner, 2026-11-30).
+                  ValueListenableBuilder(
+                    valueListenable: skyBodySize,
+                    builder: (c, size, _) => SetRow(LucideIcons.sun, C.champagneDeep,
+                        'Sun and moon size',
+                        sub: 'On Today and Sleep',
+                        value: size.label, onTap: cycleSkyBodySize),
+                  ),
                   SetRow(LucideIcons.clock, C.teal,
                       l?.settingsClockFormatRowTitle ?? 'Time format',
                       value: switch (clockFormat) {
