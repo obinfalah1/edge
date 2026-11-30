@@ -400,11 +400,9 @@ class SukunSkyArc extends StatelessWidget {
             size: bodySize,
             child: Transform.rotate(
               angle: a - (waxing ? 0 : math.pi),
-              child: litMoon(
-                  Image.asset('assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
-                      width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
-                  size: bodySize,
-                  sky: Color.lerp(sky.colors.middle, sky.colors.horizon, .5)!),
+              child: Image.asset(
+                  'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                  width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
             ),
           );
         } else {
@@ -1638,31 +1636,3 @@ Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
 
 /// The ink that reads on [paintSkyScene]'s sky at [at]: whether it is dark.
 bool skySceneIsDark(DateTime at) => skyTopIsDark(SkyModel.state(at, SkyDays.on(at), dark: false));
-
-
-/// The moon with a see-through dark side (owner, 2026-11-30, on device:
-/// the dark side should be see-through, with the moon itself showing in it).
-/// Layers: a disc of the sky's own colour, so no star shows through; the
-/// full moon, faint, so the dark side is the moon's own surface in shadow;
-/// and the moon of tonight's phase with only its lit part kept, solid.
-Widget litMoon(Widget moon, {required double size, required Color sky, double ghost = .26}) => SizedBox.square(
-      dimension: size,
-      child: Stack(alignment: Alignment.center, children: [
-        Container(decoration: BoxDecoration(shape: BoxShape.circle, color: sky)),
-        Opacity(
-          opacity: ghost,
-          child: Image.asset('assets/sky/moon-15.png', width: size, height: size, filterQuality: FilterQuality.high),
-        ),
-        ColorFiltered(
-          colorFilter: const ColorFilter.matrix([
-            1, 0, 0, 0, 0, //
-            0, 1, 0, 0, 0, //
-            0, 0, 1, 0, 0, //
-            // Steep: every lit pixel stays fully solid; only the dark side
-            // fades out, leaving the faint full moon under it.
-            1.28, 4.29, .43, 0, -30,
-          ]),
-          child: moon,
-        ),
-      ]),
-    );
