@@ -7,11 +7,13 @@ import '../skeleton/guide_plot.dart' show GuideDecoration;
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../sky/sky_clock.dart' show SkyDays;
 import '../../sky/sky_model.dart';
 import '../../weather/weather.dart';
 import '../theme.dart';
@@ -1544,3 +1546,88 @@ void paintStars(Canvas canvas, Size size, double alpha,
     canvas.drawCircle(Offset(x, y), r, core);
   }
 }
+
+
+/// The app's sky for [at], painted off screen into [size] (owner,
+/// 2026-11-30: notifications that look like the app). The same sky as Today
+/// (its sunrise and sunset ramp, clouds and stars), a calm sea from
+/// [horizonY] down with the body's glint on it, and the sun or [moon] on its
+/// arc, [bodyR] in radius.
+///
+/// [keepClear] is where the words go: the body moves aside rather than sit
+/// on them. Returns where the body was drawn.
+Offset paintSkyScene(Canvas canvas, Size size, DateTime at,
+    {required double horizonY, required double bodyR, ui.Image? moon, Rect? keepClear}) {
+  final sky = SkyModel.state(at, SkyDays.on(at), dark: false);
+  // Where the sun or moon is on its arc at [at].
+  final f = sky.arcProgress.clamp(0.0, 1.0);
+  final rad = math.min(size.width * .38, (horizonY - bodyR - 12) / .92);
+  final a = math.pi * f;
+  var body = Offset(size.width / 2 - rad * math.cos(a), horizonY - rad * .92 * math.sin(a));
+  if (keepClear != null && keepClear.inflate(bodyR * 1.3).contains(body)) {
+    body = Offset(math.max(body.dx, keepClear.right + bodyR * 1.8), body.dy);
+  }
+  _SkyPainter(sky, ValueNotifier(SkyAnchor(horizonY, body.dx, body.dy)), false).paint(canvas, size);
+  // The sea.
+  final (top, deep) = seaColors(sky);
+  final seaRect = Rect.fromLTRB(0, horizonY, size.width, size.height);
+  canvas.drawRect(
+      seaRect,
+      Paint()
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, deep])
+            .createShader(seaRect));
+  // Its glint: broken streaks under the body, narrowing toward the shore.
+  if (body.dy < horizonY) {
+    final glint = sky.isNight ? SkyModel.lightInk : O.sunLowTop;
+    // Many short broken flecks, wider and looser toward the shore, softly
+    // blurred: water, not a ladder.
+    final rnd = math.Random(3);
+    final fleck = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
+    final depth = size.height - horizonY;
+    for (var i = 0; i < 90; i++) {
+      final t = math.pow(rnd.nextDouble(), 1.4).toDouble();
+      final y = horizonY + 3 + t * (depth - 6);
+      final spread = bodyR * (.35 + 1.6 * t);
+      final x = body.dx + (rnd.nextDouble() * 2 - 1) * spread;
+      final w = (4 + rnd.nextDouble() * 26) * (.5 + t);
+      fleck.color = glint.withValues(alpha: (.18 + .45 * rnd.nextDouble()) * (1 - .7 * t) * (1 - ((x - body.dx).abs() / (spread + 1)) * .6));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: w, height: 1.2 + 1.6 * t), const Radius.circular(2)),
+          fleck);
+    }
+  }
+  // The body, above the sea line only.
+  canvas.save();
+  canvas.clipRect(Rect.fromLTRB(0, 0, size.width, horizonY + 1));
+  if (sky.isNight) {
+    canvas.drawCircle(
+        body,
+        bodyR * 2.2,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            SkyModel.lightInk.withValues(alpha: .28),
+            SkyModel.lightInk.withValues(alpha: 0),
+          ]).createShader(Rect.fromCircle(center: body, radius: bodyR * 2.2)));
+    if (moon != null) {
+      canvas.drawImageRect(
+          moon,
+          Rect.fromLTWH(0, 0, moon.width.toDouble(), moon.height.toDouble()),
+          Rect.fromCircle(center: body, radius: bodyR),
+          Paint()..filterQuality = FilterQuality.high);
+    } else {
+      canvas.drawCircle(body, bodyR, Paint()..color = SkyModel.lightInk);
+    }
+  } else {
+    final warm = sky.horizonGlow.clamp(0.0, 1.0);
+    final near = (1 - (horizonY - body.dy) / (bodyR * 2.4)).clamp(0.0, 1.0) * warm;
+    canvas.save();
+    canvas.translate(body.dx - bodyR * 4, body.dy - bodyR * 4);
+    _SunPainter(bodyR, warm, near).paint(canvas, Size.square(bodyR * 8));
+    canvas.restore();
+  }
+  canvas.restore();
+  return body;
+}
+
+/// The ink that reads on [paintSkyScene]'s sky at [at]: whether it is dark.
+bool skySceneIsDark(DateTime at) => skyTopIsDark(SkyModel.state(at, SkyDays.on(at), dark: false));

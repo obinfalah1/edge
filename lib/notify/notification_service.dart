@@ -23,6 +23,10 @@
 // Tap routing: a tapped notification's payload (a deep-link route) is pushed onto
 // [taps]; AppState listens and navigates.
 
+import 'dart:ui' show Rect;
+import '../sky/sky_clock.dart' show SkyDays;
+import '../sky/sky_model.dart' show SkyModel;
+import 'sky_art.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -155,6 +159,15 @@ class NotificationService {
   /// reminder: it needs a live BLE link and a live isolate, so a band in a
   /// drawer or an app the OS killed meant nothing happened at all. Do not reuse
   /// these ids for anything else.
+  /// Slot band [idPrayerNoteBase .. + maxPrayerNoteSlots): one one-shot per
+  /// upcoming prayer the user left switched on (prayer_notifications.dart).
+  /// Five covers a full day; re-armed on every foreground pass and sync. Kept
+  /// small for the iOS 64-pending cap shared with water and meds.
+  static const int idPrayerNoteBase = 2400;
+  static const int maxPrayerNoteSlots = 5;
+  static bool isPrayerNoteSlot(int id) =>
+      id >= idPrayerNoteBase && id < idPrayerNoteBase + maxPrayerNoteSlots;
+
   static const int idWaterBase = 2100;
   // a whole day at the shortest interval, so no reachable waking window is
   // ever cut short. at 24 a 30m interval over 07:00-22:00 stopped at 18:30.
@@ -230,7 +243,7 @@ class NotificationService {
   /// [NotificationCenter.scheduleAiReminders] filters its plan through it
   /// rather than arming a slot and having it refused one line later.
   static bool maySchedule(int id) =>
-      schedulableIds.contains(id) || isWaterSlot(id) || isMedSlot(id);
+      schedulableIds.contains(id) || isWaterSlot(id) || isMedSlot(id) || isPrayerNoteSlot(id);
 
   AndroidNotificationChannel _channelFor(NotifCategory c) => switch (c) {
         NotifCategory.health => _healthChannel,
@@ -466,7 +479,7 @@ class NotificationService {
     }
   }
 
-  NotificationDetails _details(NotifCategory c) {
+  NotificationDetails _details(NotifCategory c, {String? attachment, Rect? thumb}) {
     final ch = _channelFor(c);
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -485,7 +498,19 @@ class NotificationService {
         // from making noise. iOS has no equivalent on DarwinNotificationDetails.
         onlyAlertOnce: c == NotifCategory.device,
       ),
-      iOS: const DarwinNotificationDetails(),
+      // The picture in the app's look, when there is one (sky_art.dart):
+      // the banner shows [thumb] of it small, a press shows it whole.
+      iOS: attachment == null
+          ? const DarwinNotificationDetails()
+          : DarwinNotificationDetails(attachments: [
+              DarwinNotificationAttachment(
+                attachment,
+                thumbnailClippingRect: thumb == null
+                    ? null
+                    : DarwinNotificationAttachmentThumbnailClippingRect(
+                        x: thumb.left, y: thumb.top, width: thumb.width, height: thumb.height),
+              ),
+            ]),
     );
   }
 
@@ -512,11 +537,22 @@ class NotificationService {
       // share an id, and `show` REPLACES: one of them vanished silently.
       // e.osId overrides only for a caller that also cancels by id (see
       // NotificationEvent.osId).
+      final id = e.osId ?? await NotificationIds.instance.idFor(e);
+      // Low battery carries the sky picture too (day or night).
+      String? art;
+      Rect? thumb;
+      if (e.osId == idLowBattery) {
+        final name = SkyModel.state(DateTime.now(), SkyDays.on(DateTime.now()), dark: false).isNight
+            ? 'battery_night'
+            : 'battery_day';
+        art = await SkyArt.copyFor(name, id);
+        thumb = await SkyArt.thumbFor(name);
+      }
       await _plugin.show(
-        e.osId ?? await NotificationIds.instance.idFor(e),
+        id,
         await osText(e.title),
         e.body.isEmpty ? null : await osText(e.body),
-        _details(e.category),
+        _details(e.category, attachment: art, thumb: thumb),
         payload: e.route,
       );
       return true;
@@ -649,6 +685,8 @@ class NotificationService {
     required String body,
     required DateTime at,
     String? route,
+    String? attachment,
+    Rect? thumb,
   }) async {
     try {
       if (!_maySchedule(id)) return false;
@@ -659,7 +697,7 @@ class NotificationService {
         await osText(title),
         await osText(body),
         when,
-        _details(category),
+        _details(category, attachment: attachment, thumb: thumb),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,

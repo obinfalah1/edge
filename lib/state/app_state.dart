@@ -10,6 +10,7 @@
 //   not paired → Pairing (LOCAL device pref)
 //   else       → main Shell (auto-connect saved band, drain, go live)
 
+import '../notify/prayer_notifications.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -3824,6 +3825,9 @@ class AppState extends ChangeNotifier {
         alarmExpectedTonight:
             scheduleExpectsAlarmTonight(_schedule, DateTime.now()),
       );
+      // Prayer notifications; their pictures are drawn only while on screen.
+      await schedulePrayerNotifications(
+          drawArt: WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
       // The strap-buzz half of the medication reminder, off the SAME schedule
       // read the OS dose slots above were armed from — one read feeds both
       // surfaces. Three answers, matching the scheduler's own rule: the

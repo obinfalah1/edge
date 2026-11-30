@@ -1,4 +1,5 @@
 import '../../l10n/display_text.dart';
+import '../../notify/prayer_notifications.dart' show PrayerNote, PrayerNoteSettings;
 import '../sukun/sky_size.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
@@ -1325,6 +1326,21 @@ class NotificationSettingsView extends StatelessWidget {
                     onFix: onRequestPermission,
                   ),
                 if (loaded) ...[
+                  // A phone notification at each prayer, each with its own
+                  // switch, apart from the band's buzzes (owner, 2026-11-30).
+                  ListenableBuilder(
+                    listenable: PrayerNoteSettings.instance,
+                    builder: (c, _) => settingsGroup(c, 'Prayer times', [
+                      for (final pr in PrayerNote.values)
+                        SetRow(pr == PrayerNote.fajr || pr == PrayerNote.isha ? LucideIcons.moon : LucideIcons.sun,
+                            C.champagneDeep, pr.label,
+                            sub: pr == PrayerNote.fajr ? 'A notification with the sky at each prayer time' : '',
+                            value: PrayerNoteSettings.instance.isOn(pr) ? on : off,
+                            chevron: false,
+                            toggleRow: true,
+                            onTap: () => PrayerNoteSettings.instance.set(pr, !PrayerNoteSettings.instance.isOn(pr))),
+                    ]),
+                  ),
                   settingsGroup(
                       c,
                       l?.settingsGroupManageNotifications ??

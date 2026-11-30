@@ -43,6 +43,7 @@ import '../notify/notification_event.dart';
 import '../state/alarm_schedule.dart';
 import '../state/fajr_alarm.dart';
 import '../state/prayer_buzz.dart';
+import '../notify/prayer_notifications.dart';
 import 'band_ownership.dart';
 import 'high_freq_wake_window.dart';
 import 'reset_gate.dart';
@@ -333,6 +334,9 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     );
     // Prayer times top up only after the arm, so the network never delays it.
     await refreshPrayerTimesIfNeeded(prefs, useGps: false);
+    // The prayer notifications roll forward with every sync (pictures are
+    // drawn only on screen).
+    await schedulePrayerNotifications();
   } catch (e) {
     debugPrint('[bgsync] alarm re-arm skipped: $e');
   }

@@ -27,6 +27,8 @@ const _mustTravel = {
   'prayer_buzz_on_dhuhr', 'prayer_buzz_on_asr', 'prayer_buzz_on_maghrib',
   'prayer_buzz_on_isha', 'prayer_buzz_offset_min', 'prayer_buzz_count',
   'prayer_buzz_master', 'sky_body_size',
+  'prayer_note_on_fajr', 'prayer_note_on_dhuhr', 'prayer_note_on_asr',
+  'prayer_note_on_maghrib', 'prayer_note_on_isha',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
   'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
@@ -89,7 +91,7 @@ const _mustStay = {
   'fajr_alarm_coords_source', 'fajr_alarm_repeat_at', 'fajr_alarm_repeat_n',
   'fajr_test_until_ms',
   'prayer_buzz_cache_v1', 'prayer_buzz_fetched_at_ms',
-  'weather_now_v1',
+  'weather_now_v1', 'prayer_note_art_at_ms',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
   // Permission and grant are per install.
   'health_weight_perm_asked', 'health_weight_grant_seen',
@@ -122,6 +124,7 @@ const _dynamicExamples = {
 const _indirectKeys = <String, List<String>>{
   'lib/ai/briefing.dart:_slotKey(b.period)': ['ai.briefing.morning'],
   'lib/state/prayer_buzz.dart:p.prefKey': ['prayer_buzz_on_dhuhr', 'prayer_buzz_on_asr', 'prayer_buzz_on_maghrib', 'prayer_buzz_on_isha'],
+  'lib/notify/prayer_notifications.dart:p.prefKey': ['prayer_note_on_fajr', 'prayer_note_on_dhuhr', 'prayer_note_on_asr', 'prayer_note_on_maghrib', 'prayer_note_on_isha'],
   'lib/ecg/ecg_guard_store.dart:guardKey(serial)': ['ecg.guard.MG123'],
   'lib/ecg/ecg_guard_store.dart:wristKey(serial)': ['ecg.wrist.MG123'],
   'lib/ecg/ecg_guard_store.dart:maverickKey(serial)': ['ecg.maverick.MG123'],
