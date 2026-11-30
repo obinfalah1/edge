@@ -52,3 +52,37 @@ class _SkyBodySizeNotifier extends ValueNotifier<SkyBodySize> {
 /// Tap through Small → Medium → Large.
 void cycleSkyBodySize() =>
     skyBodySize.value = SkyBodySize.values[(skyBodySize.value.index + 1) % SkyBodySize.values.length];
+
+
+const String kMoonPhaseKey = 'sky_moon_phase';
+
+/// Whether the moon shows tonight's real phase, dark side and all, or is
+/// always full (owner, 2026-11-30: full by default, with a switch).
+final ValueNotifier<bool> moonPhaseShown = _MoonPhaseNotifier();
+
+class _MoonPhaseNotifier extends ValueNotifier<bool> {
+  _MoonPhaseNotifier() : super(false);
+  bool _loaded = false;
+
+  @override
+  bool get value {
+    if (!_loaded) {
+      _loaded = true;
+      super.value = Prefs.getBool(kMoonPhaseKey, false);
+    }
+    return super.value;
+  }
+
+  @override
+  set value(bool v) {
+    _loaded = true;
+    if (v == super.value) return;
+    super.value = v;
+    Prefs.setBool(kMoonPhaseKey, v);
+  }
+}
+
+/// The moon picture for [phaseIndex] (0..29): tonight's when the phase is
+/// shown, else the full moon.
+String moonAsset(int phaseIndex) =>
+    'assets/sky/moon-${(moonPhaseShown.value ? phaseIndex : 15).toString().padLeft(2, '0')}.png';

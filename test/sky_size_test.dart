@@ -17,4 +17,14 @@ void main() {
     expect(SkyBodySize.small.today < SkyBodySize.medium.today, isTrue);
     expect(SkyBodySize.medium.today < SkyBodySize.large.today, isTrue);
   });
+
+  test('the moon is full by default; the switch shows tonight\'s phase', () async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    expect(moonPhaseShown.value, isFalse);
+    expect(moonAsset(3), 'assets/sky/moon-15.png');
+    moonPhaseShown.value = true;
+    expect(moonAsset(3), 'assets/sky/moon-03.png');
+    expect(Prefs.getBool(kMoonPhaseKey, false), isTrue);
+  });
 }

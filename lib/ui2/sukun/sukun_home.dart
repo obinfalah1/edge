@@ -380,7 +380,7 @@ class SukunSkyArc extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     return ExcludeSemantics(
-      child: ValueListenableBuilder(valueListenable: skyBodySize, builder: (c, _, _) => LayoutBuilder(builder: (c, box) {
+      child: ListenableBuilder(listenable: Listenable.merge([skyBodySize, moonPhaseShown]), builder: (c, _) => LayoutBuilder(builder: (c, box) {
         final size = Size(box.maxWidth, box.maxHeight);
         final g = _ArcGeometry(size);
         final f = sky.arcProgress;
@@ -400,8 +400,9 @@ class SukunSkyArc extends StatelessWidget {
             size: bodySize,
             child: Transform.rotate(
               angle: a - (waxing ? 0 : math.pi),
+              // Full, or tonight's phase (Settings → Moon phase).
               child: Image.asset(
-                  'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                  moonAsset(SkyModel.moonImageIndex(now)),
                   width: bodySize, height: bodySize, filterQuality: FilterQuality.high),
             ),
           );

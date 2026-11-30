@@ -947,6 +947,17 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsUnitsRowTitle ?? 'Units',
                       value: units, onTap: onCycleUnits),
                   // No Appearance row: the app follows the time of day.
+                  // Full moon, or tonight's real phase (owner, 2026-11-30).
+                  ValueListenableBuilder(
+                    valueListenable: moonPhaseShown,
+                    builder: (c, shown, _) => SetRow(LucideIcons.moon, C.champagneDeep,
+                        'Moon phase',
+                        sub: "On: tonight's real moon, with its dark side. Off: a full moon",
+                        value: shown ? on : off,
+                        chevron: false,
+                        toggleRow: true,
+                        onTap: () => moonPhaseShown.value = !moonPhaseShown.value),
+                  ),
                   // Sun and moon size on Today and Sleep (owner, 2026-11-30).
                   ValueListenableBuilder(
                     valueListenable: skyBodySize,

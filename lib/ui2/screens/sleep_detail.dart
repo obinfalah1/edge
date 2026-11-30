@@ -3563,7 +3563,7 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
   Widget build(BuildContext c) {
     final p = P.of(c);
     return ListenableBuilder(
-      listenable: Listenable.merge([SkyClock.instance, skyBodySize]),
+      listenable: Listenable.merge([SkyClock.instance, skyBodySize, moonPhaseShown]),
       builder: (c, _) {
         final now = SkyClock.instance.now;
         final sky = SkyModel.state(now, SkyDays.on(now), dark: false);
@@ -3595,8 +3595,9 @@ class _BreathingSkyState extends State<_BreathingSky> with WidgetsBindingObserve
                       final b = .5 + .5 * math.sin(t * 2 * math.pi * widget.breathsPerMin / 60);
                       return Transform.scale(
                         scale: 1 + .025 * b,
+                        // Full, or tonight's phase, as on Today.
                         child: Image.asset(
-                            'assets/sky/moon-${SkyModel.moonImageIndex(now).toString().padLeft(2, '0')}.png',
+                            moonAsset(SkyModel.moonImageIndex(now)),
                             width: 110 * SleepDetail.skyScale, height: 110 * SleepDetail.skyScale, filterQuality: FilterQuality.high),
                       );
                     },
