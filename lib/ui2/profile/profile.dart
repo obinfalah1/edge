@@ -196,26 +196,21 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    // The app's own icon (the one on the home screen), as a small app-icon
-    // tile with a lit rim (owner, 2026-11-30).
+    // The Sukun logo in a circle, on every tab (owner, 2026-11-30).
     return Pressable(
       semanticLabel:
           AppLocalizations.of(c)?.homeProfileSettings ?? 'Profile and settings',
       onTap: () => openProfile(c),
-      child: ValueListenableBuilder<AppIconChoice>(
-        valueListenable: AppIcon.shown,
-        builder: (c, icon, _) => Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            borderRadius: O.r10,
-            border: Border.all(color: C.white.withValues(alpha: .28)),
-            boxShadow: p.dark ? O.glow(C.blue, a: .25, r: 14) : null,
-          ),
-          child: ClipRRect(
-            borderRadius: O.r10,
-            child: Image.asset(icon.asset, fit: BoxFit.cover),
-          ),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: C.white.withValues(alpha: .28)),
+          boxShadow: p.dark ? O.glow(C.champagne, a: .22, r: 14) : null,
+        ),
+        child: ClipOval(
+          child: Image.asset(AppIconChoice.sukun.asset, fit: BoxFit.cover),
         ),
       ),
     );
