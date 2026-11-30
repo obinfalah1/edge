@@ -2536,7 +2536,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 onTap: () => go(c, const HomeScreen(details: true)),
               ),
             )),
-            const SizedBox(height: S.x4),
           ]);
         },
       );
