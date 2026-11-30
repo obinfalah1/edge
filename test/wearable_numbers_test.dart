@@ -687,7 +687,7 @@ void main() {
           t,
           const SizedBox(
               height: 3000,
-              child: MoreSettingsView(version: '1', devMode: true)));
+              child: MoreSettingsView(version: '1', devMode: true, section: SettingsSection.about)));
       expect(find.text('Wearable numbers'), findsOneWidget);
       expect(find.text('Garmin watch'), findsOneWidget);
       expect(find.text('Active'), findsOneWidget);

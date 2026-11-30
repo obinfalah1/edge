@@ -232,11 +232,11 @@ const Map<String, String> _kLanguageNames = {
   'th': 'ไทย',
 };
 
-String _languageLabel(BuildContext c, String? code) => code == null
+String languageLabel(BuildContext c, String? code) => code == null
     ? (AppLocalizations.of(c)?.languageSystemDefault ?? 'System default')
     : (_kLanguageNames[code] ?? code);
 
-Future<void> _pickLanguage(BuildContext c) async {
+Future<void> pickLanguage(BuildContext c) async {
   final p = P.of(c);
   final ctrl = c.read<LocaleController>();
   final options = <String?>[null, ...AppLocalizations.supportedLocales.map((l) => l.languageCode)];
@@ -255,7 +255,7 @@ Future<void> _pickLanguage(BuildContext c) async {
           children: [
             for (final code in options)
               ListTile(
-                title: Text(_languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
+                title: Text(languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
                 trailing: ctrl.code == code
                     ? Icon(LucideIcons.check, size: 18, color: p.on(C.blue))
                     : null,
@@ -353,6 +353,8 @@ class _ProfileHomeState extends State<ProfileHome> {
           onEdit: () => _open(c, const EditProfile()),
           onCoach: () => _open(c, const ConnectedApps()),
           onHelp: () => _open(c, HelpScreen(band: bandGenerationOf(c.read<AppState>().paired))),
+          onNotifications: () => _open(c, const NotificationSettings()),
+          onSection: (sec) => _open(c, MoreSettings(section: sec)),
         ),
       );
 }
@@ -361,7 +363,8 @@ class ProfileHomeView extends StatelessWidget {
   /// Null while the counts are still being read — the numbers are absent, not
   /// zero, and a zero rendered during a load is a wrong number on screen.
   final ProfileStats? stats;
-  final VoidCallback? onDevices, onSettings, onExport, onEdit, onCoach, onHelp;
+  final VoidCallback? onDevices, onSettings, onExport, onEdit, onCoach, onHelp, onNotifications;
+  final ValueChanged<SettingsSection>? onSection;
 
   const ProfileHomeView(
       {super.key,
@@ -372,116 +375,98 @@ class ProfileHomeView extends StatelessWidget {
       this.onExport,
       this.onEdit,
       this.onHelp,
+      this.onNotifications,
+      this.onSection,
       });
 
+  // The hub (owner, 2026-11-30: Settings and Profile were crowded). You at
+  // the top, then one row per area; each area is a short page of its own.
+  // No Community: the owner took it out.
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final s = stats;
-    return Scaffold(
+    final name = (s?.name ?? '').trim();
+    Widget area(IconData icon, Color color, String title, String sub, VoidCallback? onTap) =>
+        SetRow(icon, color, title, sub: sub, onTap: onTap);
+    return ObsScaffold(accent: C.champagne, accent2: C.blue,
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.profileTitle ?? 'Profile'),
+            child: NavBar(l?.settingsNavTitle ?? 'Settings'),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
                 const SizedBox(height: S.x4),
-                settingsGroup(c, l?.profileQuickAccessGroup ?? 'Quick access', [
-                  // The band's battery rides the devices row: Profile is
-                  // where "is my band all right?" is asked from every tab.
-                  Builder(builder: (c) {
-                    final battery = deviceBatteryOf(c);
-                    return SetRow(LucideIcons.watch, C.blue,
-                        l?.profileMyDevices ?? 'My devices',
-                        sub: [
-                          if (s != null)
-                            l?.profileSourcesCount(s.sources) ??
-                                '${s.sources} source${s.sources == 1 ? '' : 's'}',
-                          if (battery != null)
-                            l?.profileBandBattery(battery.$1.round()) ??
-                                'Band ${battery.$1.round()}%',
-                        ].join(' · '),
-                        onTap: onDevices);
-                  }),
-                  SetRow(LucideIcons.userPen, C.purple,
-                      l?.profileEditProfile ?? 'Edit profile',
-                      sub: l?.profileEditProfileSub ??
-                          'Sex, age, height, weight',
-                      onTap: onEdit),
-                  // THE ONLY DOOR TO THE COACH'S SETUP (now via Connected apps), and it has to be —
-                  // Home's sparkles button is now gated on `coachReady`, so on
-                  // a fresh install there is no icon to find it behind. It
-                  // belongs here anyway: a model, a base URL and a key are
-                  // settings, and the coach's own overflow menu offering the
-                  // same form was two doors onto one state.
-                  //
-                  // `watch` rather than `read` so the sub-line stops saying
-                  // "Not set up" the moment it is.
-                  Builder(builder: (c) => SetRow(
-                      LucideIcons.plug, C.purple,
-                      uiText(c, 'Connected apps'),
-                      sub: uiText(c, 'AI coach, intervals.icu, weather, calendar, Hue'),
-                      onTap: onCoach)),
-                  SetRow(LucideIcons.circleHelp, C.blue,
-                      l?.profileHelpRow ?? 'Help',
-                      onTap: onHelp),
+                // You: the profile, and the band at a glance.
+                Pressable(
+                  onTap: onEdit,
+                  semanticLabel: l?.profileEditProfile ?? 'Edit profile',
+                  child: Glass(
+                    child: Row(children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: p.wash(C.champagne)),
+                        child: name.isEmpty
+                            ? Icon(LucideIcons.user, color: p.on(C.champagne))
+                            : Text(name.characters.first.toUpperCase(),
+                                style: FO.section.copyWith(color: p.on(C.champagne))),
+                      ),
+                      const SizedBox(width: S.x3),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(name.isEmpty ? (l?.profileEditProfile ?? 'Your profile') : name,
+                              style: FO.cardTitle.copyWith(color: p.ink)),
+                          const SizedBox(height: 2),
+                          Builder(builder: (c) {
+                            final battery = deviceBatteryOf(c);
+                            return Text(
+                                [
+                                  l?.profileEditProfileSub ?? 'Sex, age, height, weight',
+                                  if (battery != null)
+                                    l?.profileBandBattery(battery.$1.round()) ?? 'Band ${battery.$1.round()}%',
+                                ].join(' · '),
+                                style: FO.rowSub.copyWith(color: p.ink2));
+                          }),
+                        ]),
+                      ),
+                      Icon(LucideIcons.chevronRight, color: p.ink3),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: S.x4),
+                settingsGroup(c, '', [
+                  area(LucideIcons.watch, C.orange, SettingsSection.band.title, SettingsSection.band.sub,
+                      () => onSection?.call(SettingsSection.band)),
+                  area(LucideIcons.bell, C.blue, 'Notifications',
+                      'Prayer times, alerts, quiet hours', onNotifications),
+                  area(LucideIcons.palette, C.champagneDeep, SettingsSection.look.title, SettingsSection.look.sub,
+                      () => onSection?.call(SettingsSection.look)),
+                  area(LucideIcons.heartPulse, C.red, SettingsSection.health.title, SettingsSection.health.sub,
+                      () => onSection?.call(SettingsSection.health)),
+                  Builder(builder: (c) => area(LucideIcons.plug, C.purple, uiText(c, 'Connected apps'),
+                      uiText(c, 'AI coach, intervals.icu, weather, calendar, Hue'), onCoach)),
+                  area(LucideIcons.shieldCheck, C.green, SettingsSection.privacy.title, SettingsSection.privacy.sub,
+                      () => onSection?.call(SettingsSection.privacy)),
+                  area(LucideIcons.info, C.n500, SettingsSection.about.title, SettingsSection.about.sub,
+                      () => onSection?.call(SettingsSection.about)),
+                ]),
+                // The two things people look for at the top: help, and the
+                // app's language.
+                settingsGroup(c, '', [
+                  SetRow(LucideIcons.circleHelp, C.blue, l?.profileHelpRow ?? 'Help', onTap: onHelp),
                   Builder(builder: (c) => SetRow(
                       LucideIcons.languages, C.blue,
                       AppLocalizations.of(c)?.profileLanguage ?? 'Language',
-                      sub: _languageLabel(c, c.watch<LocaleController>().code),
-                      onTap: () => _pickLanguage(c))),
-                ]),
-                settingsGroup(c, l?.profileYourDataGroup ?? 'Your data', [
-                  SetRow(LucideIcons.database, C.green,
-                      l?.profileStorage ?? 'Storage',
-                      value: s?.storageBytes == null
-                          ? ''
-                          : formatBytes(s!.storageBytes!),
-                      chevron: false),
-                  // Export straight from here: it used to be five taps deep,
-                  // behind a row named for its position ("More settings").
-                  SetRow(LucideIcons.download, C.green,
-                      l?.profileExportRow ?? 'Export and backup',
-                      sub: l?.profileExportRowSub ??
-                          'Spreadsheets, a full copy, and bringing history in',
-                      onTap: onExport),
-                  SetRow(LucideIcons.settings, C.n500,
-                      l?.profileSettingsRow ?? 'Settings',
-                      sub: l?.profileSettingsRowSub ??
-                          'Band, app, data, privacy and advanced',
-                      onTap: onSettings),
-                ]),
-                settingsGroup(c, l?.profileCommunityGroup ?? 'Community', [
-                  SetRow.brand(brandGlyph('assets/icons/github.svg'), C.n500,
-                      l?.profileGithubTitle ?? 'GitHub',
-                      sub: l?.profileGithubSub ??
-                          'Please star and show your support — it helps '
-                              'the project grow',
-                      onTap: () => open3rdPartyLink(kGithubUrl)),
-                  SetRow.brand(brandGlyph('assets/icons/reddit.svg'), C.orange,
-                      l?.profileRedditTitle ?? 'Reddit',
-                      sub: l?.profileRedditSub ??
-                          'Join r/OpenStrap — post your achievements, '
-                              'questions, anything',
-                      onTap: () => open3rdPartyLink(kRedditUrl)),
-                  SetRow.brand(brandGlyph('assets/icons/discord.svg'),
-                      C.indigo, l?.profileDiscordTitle ?? 'Discord',
-                      sub: l?.profileDiscordSub ??
-                          'Hang out with other users and the people '
-                              'building this',
-                      onTap: () => open3rdPartyLink(kDiscordUrl)),
-                  SetRow(LucideIcons.heartHandshake, C.pink,
-                      l?.profileSponsorTitle ?? 'Sponsor',
-                      sub: l?.profileSponsorSub ??
-                          'This is a free, open-source project — '
-                              'sponsoring keeps it going',
-                      onTap: () => open3rdPartyLink(kSponsorUrl)),
+                      sub: languageLabel(c, c.watch<LocaleController>().code),
+                      onTap: () => pickLanguage(c))),
                 ]),
               ],
             ),

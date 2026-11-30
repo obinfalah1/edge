@@ -31,6 +31,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    // Language sits below the areas on the Settings hub.
+    await tester.dragUntilVisible(find.text('System default'), find.byType(ListView).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('System default').first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'sheet must not overflow');

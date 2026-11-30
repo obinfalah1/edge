@@ -2925,8 +2925,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         coachChip(c),
       ],
       // The Today guide starts on the strain ring, which a bare past day does not draw.
-      // Observatory: the community cards close the page.
-      const CommunityNudge(),
+      // No community cards (owner, 2026-11-30: take Community out).
       if (isToday) const HelpEntry(topic: GuideTopic.today),
     ]));
   }

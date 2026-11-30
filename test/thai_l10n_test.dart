@@ -90,6 +90,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Language sits below the areas on the Settings hub.
+    await tester.dragUntilVisible(find.text('English'), find.byType(ListView).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English').first);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('ไทย'));
@@ -98,7 +101,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(controller.locale, const Locale('th'));
-    expect(find.text('โปรไฟล์'), findsOneWidget);
+    // The hub is titled Settings now.
+    expect(find.text(lookupAppLocalizations(const Locale('th')).settingsNavTitle), findsOneWidget);
     expect(find.text('ภาษา'), findsOneWidget);
     expect((await LocaleController.bootstrap()).code, 'th');
   });

@@ -51,6 +51,8 @@ import 'gallery.dart';
 import 'gestures.dart';
 import 'health_store.dart';
 import 'profile.dart';
+import 'devices.dart' show MyDevices;
+
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
 import '../activity/tiles.dart' show setWorkoutMapOn, workoutMapOn;
@@ -73,8 +75,23 @@ void backToRoot(BuildContext c) =>
 /// already knows it and invisible to everyone else.
 const kDevTaps = 7;
 
+/// The areas Settings is split into (owner, 2026-11-30). The hub
+/// (ProfileHome) lists them; each opens a short page of its own.
+enum SettingsSection {
+  band('The band', 'Alarm, prayer buzzes, double-tap, devices'),
+  look('Look and feel', 'Font, text size, sun and moon, time format'),
+  health('Health and data', 'Apple Health, steps, export and backup'),
+  privacy('Privacy', 'Crash reports, report an issue, barcodes'),
+  about('About', 'Version, licences, reset');
+
+  final String title, sub;
+  const SettingsSection(this.title, this.sub);
+}
+
 class MoreSettings extends StatefulWidget {
-  const MoreSettings({super.key});
+  /// One area, or null for every area on one page.
+  final SettingsSection? section;
+  const MoreSettings({super.key, this.section});
 
   @override
   State<MoreSettings> createState() => _MoreSettingsState();
@@ -199,6 +216,39 @@ class _MoreSettingsState extends State<MoreSettings>
     });
   }
 
+  /// The rows moved here from the old Profile page.
+  Map<SettingsSection, List<Widget>> _extras(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    return {
+      SettingsSection.band: [
+        Builder(builder: (c) {
+          final battery = deviceBatteryOf(c);
+          return SetRow(LucideIcons.watch, C.blue, l?.profileMyDevices ?? 'My devices',
+              sub: battery == null ? '' : (l?.profileBandBattery(battery.$1.round()) ?? 'Band ${battery.$1.round()}%'),
+              onTap: () => goto(c, const MyDevices()));
+        }),
+      ],
+      SettingsSection.health: [
+        FutureBuilder<int?>(
+          future: _storage ??= _readStorage(),
+          builder: (c, snap) => SetRow(LucideIcons.database, C.green, l?.profileStorage ?? 'Storage',
+              value: snap.data == null ? '' : formatBytes(snap.data!), chevron: false),
+        ),
+      ],
+    };
+  }
+
+  Future<int?>? _storage;
+  Future<int?> _readStorage() async {
+    try {
+      final app = context.read<AppState>();
+      if (app.repo == null) return null;
+      return await app.dataFileBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
@@ -207,6 +257,8 @@ class _MoreSettingsState extends State<MoreSettings>
     final clock = c.watch<ClockFormatController>();
     final l = AppLocalizations.of(c);
     return MoreSettingsView(
+      section: widget.section,
+      extras: _extras(c),
       // The band's own features (its alarm, buzz alerts, double-tap, step
       // calibration) only where a band is paired; a wearable-only install
       // would open screens that can only say "the band is not connected".
@@ -766,8 +818,17 @@ class MoreSettingsView extends StatelessWidget {
       onToggleHrBroadcast,
       onReset;
 
+  /// One area, or null for all of them.
+  final SettingsSection? section;
+
+  /// Rows that live on another screen's state (devices, language, storage,
+  /// help), added to their area's page.
+  final Map<SettingsSection, List<Widget>> extras;
+
   const MoreSettingsView({
     super.key,
+    this.section,
+    this.extras = const {},
     this.units = 'Metric',
     this.appearance = 'System',
     this.clockFormat = ClockFormat.system,
@@ -838,20 +899,19 @@ class MoreSettingsView extends StatelessWidget {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.settingsNavTitle ?? 'Settings'),
+            child: NavBar(section?.title ?? (l?.settingsNavTitle ?? 'Settings')),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
-                // Observatory: the app and its band at the top of Settings —
-                // the icon in use, and the band's battery when it has one.
-                // The Sukun theme's own logo, whatever home-screen icon is picked.
-                _SettingsHero(icon: AppIconChoice.sukun, version: version),
-                // No "Edit profile" here. It lives in one place — Quick access
-                // on the Profile screen — because two doors to one form is how
-                // a user ends up unsure which one is the real setting.
-                settingsGroup(c, l?.settingsGroupTheBand ?? 'The band', eyebrow: true, [
+                // Settings, reorganised (owner, 2026-11-30): a short hub of
+                // areas (profile.dart) and one short page per area. Opened
+                // with no [section], the page shows every area in order.
+                if (section == null) _SettingsHero(icon: AppIconChoice.sukun, version: version),
+                if (section == null || section == SettingsSection.band)
+                  settingsGroup(c, section == null ? 'The band' : '', eyebrow: true, [
+                    ...extras[SettingsSection.band] ?? const [],
                   if (hasBand) ...[
                   SetRow(LucideIcons.alarmClock, C.orange,
                       l?.settingsAlarmRowTitle ?? 'Alarm',
@@ -924,29 +984,22 @@ class MoreSettingsView extends StatelessWidget {
                             'This phone’s maker needs one more setting before '
                                 'the app can keep syncing overnight',
                         onTap: onOpenOemAutostart),
-                ]),
-                // Band, App, Data, Privacy, Advanced: named for what is in
-                // them, so nothing needs a sub-line listing its contents.
-                settingsGroup(c, l?.settingsGroupApp ?? 'App', eyebrow: true, [
-                  SetRow(LucideIcons.bell, C.blue,
-                      l?.settingsManageNotificationsRowTitle ??
-                          'Manage notifications',
-                      sub: l?.settingsManageNotificationsRowSub ??
-                          'What may interrupt you, quiet hours, and off '
-                              'switches for all of them',
-                      onTap: onNotifications),
-                  SetRow(LucideIcons.moonStar, C.indigo,
-                      l?.settingsSleepHmmRowTitle ??
-                          'Experimental sleep staging (HMM)',
-                      sub: l?.settingsSleepHmmRowSub ??
-                          'Research algorithm, not a medical device. Off by '
-                              'default; applies from the next sync',
-                      value: sleepHmm ? on : off,
-                      chevron: false,
-                      toggleRow: true, onTap: onToggleSleepHmm),
-                  SetRow(LucideIcons.ruler, C.blue,
-                      l?.settingsUnitsRowTitle ?? 'Units',
-                      value: units, onTap: onCycleUnits),
+              // Step calibration. A per-wearer correction for the strap's own
+              // 100 Hz pedometer — see step_calibration.dart for why it must be
+              // measured rather than assumed, and for what makes it different
+              // from the guided calibration app_state.dart records as removed.
+                  if (hasBand)
+                  SetRow(
+                      LucideIcons.footprints,
+                      C.teal,
+                      l?.settingsStepCalibration ?? 'Step calibration',
+                      sub: l?.settingsStepCalibrationSub ??
+                          'Teaches the strap your own walking, so its step count '
+                              'fits you. Nothing leaves the device',
+                      onTap: () => goto(c, const StepCalibrationScreen())),
+                  ]),
+                if (section == null || section == SettingsSection.look)
+                  settingsGroup(c, section == null ? 'Look and feel' : '', eyebrow: true, [
                   // No Appearance row: the app follows the time of day.
                   // The display font and the small-text size (owner, 2026-11-30).
                   ValueListenableBuilder(
@@ -994,27 +1047,15 @@ class MoreSettingsView extends StatelessWidget {
                           l?.settingsClockFormat12h ?? clockFormat.label,
                       },
                       onTap: onCycleClockFormat),
+                    ...extras[SettingsSection.look] ?? const [],
+                  SetRow(LucideIcons.ruler, C.blue,
+                      l?.settingsUnitsRowTitle ?? 'Units',
+                      value: units, onTap: onCycleUnits),
                   if (appIcon != null && AppIconChoice.values.length > 1)
                     _IconRow(chosen: appIcon!, onPick: onPickIcon),
-                  // Opt-in, and it says what it does rather than what it is
-                  // about — "Cycle tracking" alone leaves you guessing whether
-                  // switching it off throws the entries away.
-                  SetRow(LucideIcons.droplet, C.pink,
-                      l?.settingsCycleTrackingRowTitle ?? 'Cycle tracking',
-                      sub: l?.settingsCycleTrackingRowSubHealth ??
-                          'Adds Cycle to Health. Off hides it and keeps '
-                              'everything already logged',
-                      value: cycleTracking ? on : off,
-                      toggleRow: true, onTap: onToggleCycleTracking),
-                  SetRow(LucideIcons.map, C.green,
-                      l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
-                      sub: l?.settingsWorkoutMapRowSub ??
-                          'Off shows only where the workout started',
-                      value: workoutMap ? on : off,
-                      chevron: false,
-                      toggleRow: true, onTap: onToggleWorkoutMap),
-                ]),
-                settingsGroup(c, l?.settingsGroupData ?? 'Data', eyebrow: true, [
+                  ]),
+                if (section == null || section == SettingsSection.health)
+                  settingsGroup(c, section == null ? 'Health and data' : '', eyebrow: true, [
                   SetRow(LucideIcons.download, C.green,
                       l?.settingsExportBackupImportRowTitle ??
                           'Export, backup, import',
@@ -1044,21 +1085,47 @@ class MoreSettingsView extends StatelessWidget {
                       value: phoneSteps ? on : off,
                       toggleRow: true, onTap: onTogglePhoneSteps),
 
-              // Step calibration. A per-wearer correction for the strap's own
-              // 100 Hz pedometer — see step_calibration.dart for why it must be
-              // measured rather than assumed, and for what makes it different
-              // from the guided calibration app_state.dart records as removed.
-                  if (hasBand)
-                  SetRow(
-                      LucideIcons.footprints,
-                      C.teal,
-                      l?.settingsStepCalibration ?? 'Step calibration',
-                      sub: l?.settingsStepCalibrationSub ??
-                          'Teaches the strap your own walking, so its step count '
-                              'fits you. Nothing leaves the device',
-                      onTap: () => goto(c, const StepCalibrationScreen())),
-                ]),
-                settingsGroup(c, l?.settingsGroupPrivacy ?? 'Privacy', eyebrow: true, [
+                  // Opt-in, and it says what it does rather than what it is
+                  // about — "Cycle tracking" alone leaves you guessing whether
+                  // switching it off throws the entries away.
+                  SetRow(LucideIcons.droplet, C.pink,
+                      l?.settingsCycleTrackingRowTitle ?? 'Cycle tracking',
+                      sub: l?.settingsCycleTrackingRowSubHealth ??
+                          'Adds Cycle to Health. Off hides it and keeps '
+                              'everything already logged',
+                      value: cycleTracking ? on : off,
+                      toggleRow: true, onTap: onToggleCycleTracking),
+                  SetRow(LucideIcons.map, C.green,
+                      l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
+                      sub: l?.settingsWorkoutMapRowSub ??
+                          'Off shows only where the workout started',
+                      value: workoutMap ? on : off,
+                      chevron: false,
+                      toggleRow: true, onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.moonStar, C.indigo,
+                      l?.settingsSleepHmmRowTitle ??
+                          'Experimental sleep staging (HMM)',
+                      sub: l?.settingsSleepHmmRowSub ??
+                          'Research algorithm, not a medical device. Off by '
+                              'default; applies from the next sync',
+                      value: sleepHmm ? on : off,
+                      chevron: false,
+                      toggleRow: true, onTap: onToggleSleepHmm),
+                    ...extras[SettingsSection.health] ?? const [],
+                  ]),
+                if (section == null)
+                  settingsGroup(c, 'Notifications', eyebrow: true, [
+                  SetRow(LucideIcons.bell, C.blue,
+                      l?.settingsManageNotificationsRowTitle ??
+                          'Manage notifications',
+                      sub: l?.settingsManageNotificationsRowSub ??
+                          'What may interrupt you, quiet hours, and off '
+                              'switches for all of them',
+                      onTap: onNotifications),
+                  ]),
+                if (section == null || section == SettingsSection.privacy)
+                  settingsGroup(c, section == null ? 'Privacy' : '', eyebrow: true, [
+                    ...extras[SettingsSection.privacy] ?? const [],
                   SetRow(LucideIcons.bug, C.orange,
                       l?.settingsCrashReportsRowTitle ?? 'Crash reports',
                       sub: l?.settingsCrashReportsRowSub ??
@@ -1106,8 +1173,6 @@ class MoreSettingsView extends StatelessWidget {
                                         'your IP address and when you open the app'),
                         value: updateChecks ? on : off,
                         toggleRow: true, onTap: onToggleUpdateChecks),
-                ]),
-                settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', eyebrow: true, [
                   SetRow(LucideIcons.workflow, C.indigo,
                       l?.settingsTaskerShortcutsRowTitle ??
                           'Tasker and Shortcuts',
@@ -1118,11 +1183,12 @@ class MoreSettingsView extends StatelessWidget {
                           'Android only for events out. iOS can buzz the band '
                               'but cannot be triggered by it',
                       onTap: onAutomation),
-                ]),
-                // How a non-WHOOP wearable's numbers are drawn. Developer
-                // only while every wearable is (rule R6).
-                if (devMode) wearableSettingsGroup(c),
-                settingsGroup(c, l?.settingsGroupAbout ?? 'About', eyebrow: true, [
+                  ]),
+                if (section == null || section == SettingsSection.about) ...[
+                  // How a non-WHOOP wearable's numbers are drawn. Developer
+                  // only while every wearable is (rule R6).
+                  if (devMode) wearableSettingsGroup(c),
+                  settingsGroup(c, section == null ? 'About' : '', eyebrow: true, [
                   if (version.isNotEmpty)
                     SetRow(LucideIcons.info, C.n500,
                         l?.settingsVersionRowTitle ?? 'Version',
@@ -1139,9 +1205,9 @@ class MoreSettingsView extends StatelessWidget {
                           Uri.parse(
                               'https://openstrap.github.io/edge/notice.html'),
                           mode: LaunchMode.externalApplication)),
-                ]),
-                if (devMode)
-                  settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', eyebrow: true, [
+                  ]),
+                  if (devMode)
+                    settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', eyebrow: true, [
                     SetRow(LucideIcons.layoutGrid, C.purple,
                         l?.settingsComponentGalleryRowTitle ??
                             'Component gallery',
@@ -1152,7 +1218,7 @@ class MoreSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.code, C.n500,
                         l?.settingsDeveloperModeRowTitle ?? 'Developer mode',
                         value: on, chevron: false, toggleRow: true, onTap: onToggleDev),
-                  ]),
+                    ]),
                 const SizedBox(height: S.x6),
                 Surface(
                   pad: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -1160,6 +1226,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsResetAllDataRowTitle ?? 'Reset all data',
                       danger: true, chevron: false, onTap: onReset),
                 ),
+                ],
                 ],
               ),
             ),
