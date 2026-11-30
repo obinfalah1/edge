@@ -34,6 +34,8 @@ struct SkyData {
   var battPct: Int        // -1 = unknown
   var battDays: Double    // < 0 = unknown
   var rings: [SkyRing]
+  /// A prayer buzz holds the band's one alarm; Fajr goes on after it.
+  var afterPrayer: Bool = false
 
   static let empty = SkyData(times: [], hijri: "", fajrNext: nil, fajrEnabled: false, onBand: false,
                              offset: 0, battPct: -1, battDays: -1, rings: [])
@@ -389,8 +391,9 @@ struct SkyFajrRow: View {
       VStack(alignment: .leading, spacing: 1) {
         Text("Fajr alarm").font(SkyLook.serif(16, .medium)).foregroundStyle(sky.ink)
         HStack(spacing: 5) {
-          Circle().fill(data.fajrEnabled && data.onBand ? SkyLook.mint : SkyLook.champagne).frame(width: 6, height: 6)
-          Text(!data.fajrEnabled ? "Off" : (data.onBand ? "On your band · +\(data.offset) min" : "Not on the band yet"))
+          Circle().fill(data.fajrEnabled && (data.onBand || data.afterPrayer) ? SkyLook.mint : SkyLook.champagne).frame(width: 6, height: 6)
+          Text(!data.fajrEnabled ? "Off" : (data.onBand ? "On your band · +\(data.offset) min"
+                                          : data.afterPrayer ? "Goes on after Maghrib" : "Not on the band yet"))
             .font(SkyLook.ui(11)).foregroundStyle(sky.ink.opacity(0.62)).lineLimit(1)
         }
       }
@@ -527,7 +530,8 @@ enum SkyStore {
       rings: snap.usable
         ? [ring("Recovery", snap.recovery, SkyLook.mint), ring("Strain", snap.strain, SkyLook.amber),
            ring("Sleep", snap.sleep, SkyLook.peri)]
-        : [])
+        : [],
+      afterPrayer: d?.bool(forKey: "fajr_after_prayer") ?? false)
   }
 
   static let placeholder: SkyData = {

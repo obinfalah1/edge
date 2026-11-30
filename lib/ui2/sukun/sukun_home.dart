@@ -3,12 +3,12 @@
 // the Sukun app (TodayPage.swift / SkyBackdrop.swift); the colours come from
 // lib/sky/sky_model.dart, so this file declares no pigment of its own.
 
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../sky/sky_model.dart';
@@ -606,11 +606,11 @@ class SukunPrayerStrip extends StatelessWidget {
                     Text(name,
                         maxLines: 1,
                         style: FO.railName.copyWith(
-                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.62 : 0.82))),
+                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.74 : 0.92))),
                     const SizedBox(height: 2),
                     Text(_hm(t),
                         style: FO.railTime.copyWith(
-                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.62 : 0.82))),
+                            color: name == next ? O.onGold : ink.withValues(alpha: _past(name) ? 0.74 : 0.92))),
                   ]),
                 ),
               ),
@@ -685,9 +685,12 @@ class SukunFajrCard extends StatelessWidget {
   final VoidCallback? onTap;
   /// Minutes after Fajr the buzz comes.
   final int? offset;
+  /// A prayer buzz holds the band's alarm now; Fajr goes on after it.
+  final bool afterPrayer;
   const SukunFajrCard(
       {super.key,
       this.offset,
+      this.afterPrayer = false,
       required this.sky,
       required this.enabled,
       required this.at,
@@ -706,7 +709,11 @@ class SukunFajrCard extends StatelessWidget {
             1;
     final status = !enabled
         ? 'Off'
-        : (onBand ? 'On your band' : 'Not on the band yet') + (offset == null ? '' : ' · +$offset min');
+        : onBand
+            ? 'On your band${offset == null ? '' : ' · +$offset min'}'
+            : afterPrayer
+                ? 'Goes on after Maghrib'
+                : 'Not on the band yet${offset == null ? '' : ' · +$offset min'}';
     return SukunGlass(
       sky: sky,
       tint: O.ember,
@@ -741,8 +748,8 @@ class SukunFajrCard extends StatelessWidget {
           height: 7,
           decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: enabled && onBand ? C.green : (enabled ? C.champagne : ink.withValues(alpha: 0.35)),
-              boxShadow: enabled && onBand ? O.glow(C.green, a: .8, r: 6) : null),
+              color: enabled && (onBand || afterPrayer) ? C.green : (enabled ? C.champagne : ink.withValues(alpha: 0.35)),
+              boxShadow: enabled && (onBand || afterPrayer) ? O.glow(C.green, a: .8, r: 6) : null),
         ),
         const SizedBox(width: S.x2),
         Flexible(child: Text(status, style: FO.small.copyWith(color: ink.withValues(alpha: 0.62)))),
@@ -785,13 +792,23 @@ class SukunHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final ink = sky.ink;
+    // The date sits on the top of the sky, which at dawn and dusk is much
+    // darker than the band the sky's own ink is picked for.
+    final top = Color.lerp(sky.colors.zenith, sky.colors.middle, .25)!;
+    final lum = top.computeLuminance();
+    double ratio(Color a) {
+      final l = a.computeLuminance();
+      return (math.max(l, lum) + .05) / (math.min(l, lum) + .05);
+    }
+    final pale = ratio(SkyModel.lightInk) > ratio(SkyModel.darkInk);
+    final ink = pale ? SkyModel.lightInk : SkyModel.darkInk;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
-              style: FO.date.copyWith(color: ink.withValues(alpha: 0.78))),
-          if (hijri != null) Text(hijri!, style: F.title.copyWith(color: sky.accent)),
+              style: FO.date.copyWith(color: ink.withValues(alpha: 0.9))),
+          if (hijri != null)
+            Text(hijri!, style: F.title.copyWith(color: pale == !sky.light ? sky.accent : (pale ? SkyModel.champagne : C.champagneDeep))),
           if (battery != null) ...[const SizedBox(height: S.x1), battery!],
         ]),
       ),
@@ -1049,30 +1066,51 @@ class SukunSea extends StatefulWidget {
 
 final _underTest = Platform.environment.containsKey('FLUTTER_TEST');
 
-class _SukunSeaState extends State<SukunSea> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+class _SukunSeaState extends State<SukunSea> with WidgetsBindingObserver {
+  // A plain timer at ~15 fps rather than a Ticker: a Ticker asks for a frame
+  // on every vsync (60-120 Hz) even when the painter skips most of them,
+  // and each of those frames recomposites the frosted glass above the sea.
+  Timer? _timer;
   final _t = ValueNotifier<double>(0);
-  int _lastMs = -1000;
+  final _clock = Stopwatch();
+  bool _visible = true, _foreground = true;
 
-  void _tick(Duration elapsed) {
-    final ms = elapsed.inMilliseconds;
-    if (ms - _lastMs < 66) return; // ~15 fps is plenty for a slow sea
-    _lastMs = ms;
-    _t.value = ms / 1000;
+  void _sync() {
+    final on = Motion.enabled(context) && !_underTest && _visible && _foreground;
+    if (on && _timer == null) {
+      _clock.start();
+      _timer = Timer.periodic(Motion.seaFrame, (_) => _t.value = _clock.elapsedMilliseconds / 1000);
+    } else if (!on && _timer != null) {
+      _timer!.cancel();
+      _timer = null;
+      _clock.stop();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sync();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Widget tests pump until idle; a sea that never stops would never settle.
-    final on = Motion.enabled(context) && !_underTest;
-    if (on && !_ticker.isActive) _ticker.start();
-    if (!on && _ticker.isActive) _ticker.stop();
+    // Off another tab (TickerMode off) the sea stands still.
+    _visible = TickerMode.valuesOf(context).enabled;
+    _sync();
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
     _t.dispose();
     super.dispose();
   }

@@ -318,7 +318,6 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     // Fajr alarm: top the prayer-time cache up if it is running out (last
     // stored location — no GPS from the background), then arm from it.
     await refreshFajrTimesIfNeeded(prefs, useGps: false);
-    await refreshPrayerTimesIfNeeded(prefs, useGps: false);
     final fajr = loadFajrPlan(prefs, DateTime.now());
     await headlessArmAndConfirm(
       () => armNextScheduledOccurrence(
@@ -332,6 +331,8 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,
     );
+    // Prayer times top up only after the arm, so the network never delays it.
+    await refreshPrayerTimesIfNeeded(prefs, useGps: false);
   } catch (e) {
     debugPrint('[bgsync] alarm re-arm skipped: $e');
   }

@@ -2522,6 +2522,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               enabled: app.fajrAlarm.enabled,
               at: fajrAt,
               onBand: onBand,
+              afterPrayer: !onBand && app.fajrAlarm.enabled && app.alarmHoldsPrayer,
               now: now,
               offset: app.fajrAlarm.offsetMinutes,
               onTap: () => go(c, const AlarmScreen()),

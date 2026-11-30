@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -52,10 +53,11 @@ void main() {
     expect(n.prayer, Prayer.asr);
     expect(n.at.toUtc(), dubai(15, 9));
     // Dhuhr off is skipped even though it comes first.
+    // Isha never takes the band's alarm (owner, 2026-11-30): Fajr keeps the
+    // slot from Maghrib through the night, so the next one is tomorrow's Asr.
     final both = asrOnly.toggle(Prayer.isha).copyWith(offsetMinutes: 5);
     final after = nextPrayerBuzz(cache, both, dubai(15, 20))!;
-    expect(after.prayer, Prayer.isha);
-    expect(after.at.toUtc(), dubai(18, 55));
+    expect(after.prayer, Prayer.asr);
     // Switching off removes it again.
     expect(both.toggle(Prayer.isha).isOn(Prayer.isha), isFalse);
   });
@@ -120,4 +122,32 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
+
+  test('a prayer buzz on the band is told apart from a wake alarm', () async {
+    SharedPreferences.setMockInitialValues({
+      'prayer_buzz_cache_v1': jsonEncode(cache),
+    });
+    final p = await SharedPreferences.getInstance();
+    final dhuhr = cache['2026-11-20']!['dhuhr']!;
+    final isha = cache['2026-11-20']!['isha']!;
+    // On by default; Isha never takes the slot, so its time is not a buzz.
+    expect(isPrayerBuzzEpoch(p, dhuhr), isTrue);
+    expect(isPrayerBuzzEpoch(p, dhuhr + 30), isTrue);
+    expect(isPrayerBuzzEpoch(p, isha), isFalse);
+    expect(isPrayerBuzzEpoch(p, dhuhr + 3600), isFalse);
+    expect(isPrayerBuzzEpoch(p, null), isFalse);
+  });
+
+  test('switching the last prayer off clears a buzz the band still holds', () async {
+    final e = engine();
+    _installGen5(e);
+    final r = await armNextScheduledOccurrence(
+      engine: e,
+      schedule: const [],
+      currentArmedEpoch: null, // hidden by a forced re-arm
+      bandHoldsAlarm: true,
+      now: dubai(10, 0),
+    );
+    expect(r.disabled, isTrue);
+  });
 }

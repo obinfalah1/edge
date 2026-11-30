@@ -352,6 +352,9 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   FajrPlan? fajr,
   List<int>? fajrFallback,
   PrayerBuzzPlan? prayers,
+  // Whether the band holds an alarm even when [currentArmedEpoch] is hidden
+  // to force a rewrite: with nothing left to arm it must still be cleared.
+  bool? bandHoldsAlarm,
 }) async {
   final weekly = nextAlarmOccurrence(schedule, now ?? DateTime.now());
   // Every source for the strap's one slot; the earliest wins. With only
@@ -370,7 +373,7 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
     // Nothing enabled. Toggling every weekday off individually (rather than
     // an explicit cancel-all) must not leave the strap holding its last arm
     // forever — nothing else in this flow ever tells the band to give it up.
-    if (currentArmedEpoch == null) {
+    if (currentArmedEpoch == null && bandHoldsAlarm != true) {
       return (epoch: null, disabled: false, failed: false, echoed: false);
     }
     // Only report the disable once it reached the band: the caller clears

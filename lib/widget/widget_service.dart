@@ -516,6 +516,7 @@ class WidgetService {
     required bool onBand,
     required int offsetMinutes,
     required double? batteryDays,
+    bool afterPrayer = false,
   }) async {
     try {
       await init();
@@ -541,6 +542,7 @@ class WidgetService {
       await HomeWidget.saveWidgetData<bool>('fajr_enabled', fajrEnabled);
       await HomeWidget.saveWidgetData<bool>('fajr_on_band', onBand);
       await HomeWidget.saveWidgetData<int>('fajr_offset', offsetMinutes);
+      await HomeWidget.saveWidgetData<bool>('fajr_after_prayer', afterPrayer);
       await HomeWidget.saveWidgetData<double>('batt_days', batteryDays ?? -1);
       await HomeWidget.updateWidget(iOSName: _skyIOSName, androidName: _skyAndroidName);
     } catch (_) {/* widgets unavailable / not configured yet — ignore */}

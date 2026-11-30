@@ -501,6 +501,13 @@ class AppState extends ChangeNotifier {
         }
       } catch (_) {/* offline or no location: the next push tries again */}
     }
+    // The Alarm screen's prayer rows stay current even with no band nearby.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // Last stored location only: no location lookup from here.
+      await refreshPrayerTimesIfNeeded(prefs, useGps: false);
+      _readPrayerState(prefs);
+    } catch (_) {}
     final fajrAt = fajrAlarmNext;
     final armed = alarmEpoch;
     final onBand = fajrAt != null &&
@@ -513,6 +520,7 @@ class AppState extends ChangeNotifier {
       onBand: onBand,
       offsetMinutes: fajrAlarm.offsetMinutes,
       batteryDays: batteryDaysLeft,
+      afterPrayer: !onBand && fajrAlarm.enabled && alarmHoldsPrayer,
     );
   }
   double? _batteryDaysLeft;
@@ -5828,6 +5836,13 @@ class AppState extends ChangeNotifier {
   PrayerBuzzSettings _prayer = const PrayerBuzzSettings();
   PrayerBuzzSettings get prayerBuzz => _prayer;
 
+  /// True when the band's one alarm currently holds a prayer buzz, not a wake
+  /// alarm: Fajr goes back on after it (after Maghrib's at the latest).
+  bool get alarmHoldsPrayer {
+    final sp = Prefs.instance;
+    return sp != null && isPrayerBuzzEpoch(sp, alarmEpoch);
+  }
+
   ({DateTime at, Prayer prayer})? _prayerNext;
 
   /// The next prayer buzz the cache knows about (null when all off/unknown).
@@ -6119,7 +6134,11 @@ class AppState extends ChangeNotifier {
                 why != null && why != 'expired' && whyTs >= firedEpoch - 5,
             now: DateTime.now());
       }
-      await refreshPrayerTimesIfNeeded(prefs, useGps: true);
+      // Prayer times top up in the background: waiting on the network here
+      // could push an imminent Fajr arm past its time (review).
+      unawaited(refreshPrayerTimesIfNeeded(prefs, useGps: true)
+          .then((_) => _readPrayerState(prefs))
+          .catchError((Object _) {}));
       final from = alarmRearmFrom(DateTime.now(), firedEpoch);
       final fajr = loadFajrPlan(prefs, from);
       _readFajrState(prefs);
@@ -6127,11 +6146,13 @@ class AppState extends ChangeNotifier {
         engine: engine,
         schedule: _schedule,
         currentArmedEpoch: force ? null : (_savedAlarm ?? device.alarmEpoch),
+        bandHoldsAlarm: (_savedAlarm ?? device.alarmEpoch) != null,
         now: from,
         fajr: fajr,
         fajrFallback: fajrFallbackHaptics(prefs),
         prayers: loadPrayerBuzzPlan(prefs, from),
       );
+      _readPrayerState(prefs);
       if (result.disabled) {
         // Every weekday got disabled since the last arm — the strap doesn't
         // give up its old alarm on its own (PR #329 review).
@@ -6411,6 +6432,9 @@ class AppState extends ChangeNotifier {
   /// same-calendar-date check would (see PR #329).
   bool get _alarmArmedTonight {
     final epoch = alarmEpoch;
+    // A prayer buzz on the band hands the slot back to Fajr after Maghrib,
+    // so with the Fajr alarm on, tonight is covered.
+    if (alarmHoldsPrayer) return _fajr.enabled && fajrAlarmNext != null;
     if (!alarmArmsTonight(epoch, DateTime.now())) return false;
     // The window match alone isn't enough — an epoch that was WRITTEN but
     // never actually latched (headless failure, or the write is still inside
@@ -6501,7 +6525,9 @@ class AppState extends ChangeNotifier {
   Future<void> _onArmed(DateTime when, int epoch,
       {bool echoed = false, required String? armedFor}) async {
     // Lights follow the alarm only once a band holds it; best effort.
-    if (armedFor == paired?.remoteId) unawaited(hueSunriseFor(when));
+    // A prayer buzz is not a wake-up: no sunrise for it.
+    final prayerBuzz = Prefs.instance != null && isPrayerBuzzEpoch(Prefs.instance!, epoch);
+    if (armedFor == paired?.remoteId && !prayerBuzz) unawaited(hueSunriseFor(when));
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '
           'not recording it.');
@@ -6861,7 +6887,9 @@ class AppState extends ChangeNotifier {
           _log('[alarm] persisting the fire time failed: $e');
           return false;
         }));
-        unawaited(_notifyAlarmFired());
+        final firedPrayer = alarmHoldsPrayer;
+        // A prayer buzz is not a wake alarm: no "alarm fired" notification.
+        if (!firedPrayer) unawaited(_notifyAlarmFired());
         // A one-shot alarm is SPENT the moment it fires. This used to only log
         // + notify, so `alarmEpoch` kept returning the past epoch across
         // relaunches (_init reloads `alarm_epoch`) and Profile's "Smart alarm"
@@ -6878,7 +6906,8 @@ class AppState extends ChangeNotifier {
         // Wait until the band has finished buzzing: a SET_ALARM written while
         // the pattern plays cuts it off (see [kAlarmRingHold]).
         _alarmRearmTimer?.cancel();
-        _alarmRearmTimer = Timer(kAlarmRingHold, () {
+        // Two short prayer buzzes end long before a wake pattern would.
+        _alarmRearmTimer = Timer(firedPrayer ? kPrayerRingHold : kAlarmRingHold, () {
           _alarmRearmTimer = null;
           unawaited(_armNextAlarmOccurrence(firedEpoch: firedEpoch));
         });

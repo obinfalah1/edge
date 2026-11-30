@@ -36,6 +36,11 @@ enum Prayer {
   final String prefKey;
 
   String label(bool arabicUi) => arabicUi ? arabic : api;
+
+  /// The prayers that take the band's one alarm slot. Isha does not (owner,
+  /// 2026-11-30): after Maghrib's buzz the slot goes back to Fajr and holds it
+  /// all night, so a phone that is away or closed overnight cannot cost Fajr.
+  static const onBand = [dhuhr, asr, maghrib];
 }
 
 const String _kOffset = 'prayer_buzz_offset_min';
@@ -278,6 +283,7 @@ class PrayerTimes {
   ({DateTime at, Prayer prayer})? best;
   for (final day in cache.values) {
     for (final p in settings.enabled) {
+      if (!Prayer.onBand.contains(p)) continue;
       final sec = day[p.name];
       if (sec == null) continue;
       final at = DateTime.fromMillisecondsSinceEpoch(sec * 1000)
@@ -288,6 +294,26 @@ class PrayerTimes {
   }
   return best;
 }
+
+/// Whether the band's alarm at [epoch] (unix seconds) is a prayer buzz
+/// rather than a wake alarm: an enabled prayer + offset within a minute.
+bool isPrayerBuzzEpoch(SharedPreferences prefs, int? epoch) {
+  if (epoch == null) return false;
+  final s = PrayerBuzzSettings.load(prefs);
+  if (!s.anyOn) return false;
+  for (final day in PrayerTimes.readCache(prefs).values) {
+    for (final p in Prayer.onBand) {
+      if (!s.isOn(p)) continue;
+      final sec = day[p.name];
+      if (sec != null && (sec + s.offsetMinutes * 60 - epoch).abs() <= 60) return true;
+    }
+  }
+  return false;
+}
+
+/// A prayer buzz is two short buzzes: done well inside this, so the next
+/// alarm can go on sooner than after a long wake pattern.
+const Duration kPrayerRingHold = Duration(seconds: 15);
 
 /// Same shape as the Fajr and band-timer plans.
 typedef PrayerBuzzPlan = ({DateTime? next, List<int> haptics});

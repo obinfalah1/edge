@@ -58,6 +58,10 @@ enum AlarmArmState {
   /// promise it will fire — so they share one state rather than being dressed
   /// up as two.
   unknown,
+
+  /// A prayer buzz holds the band's one alarm now; this wake alarm (Fajr)
+  /// goes back on after it, after Maghrib's at the latest.
+  queued,
 }
 
 /// The armed instant and what we know about it. Shared by this screen and
@@ -190,7 +194,12 @@ class AlarmScreen extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
-    final (armedAt, state) = alarmArmOf(app);
+    var (armedAt, state) = alarmArmOf(app);
+    // The hero is the wake alarm, never a prayer buzz holding the slot.
+    if (app.alarmHoldsPrayer && app.fajrAlarm.enabled && app.fajrAlarmNext != null) {
+      armedAt = app.fajrAlarmNext;
+      state = AlarmArmState.queued;
+    }
     // setScheduleDay saves the row even when the band never got it (offline,
     // write failed, strap rejected the arm); surface that as a failure so the
     // screen doesn't say "sent" while the band still holds the old time.
@@ -362,7 +371,8 @@ class AlarmScreenView extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
+              // A little air between the subtitle and the hero card.
+              padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x10),
               children: [
                 if (fired != null &&
                     calendarDaysBetween(fired, now ?? DateTime.now()) == 0) ...[
@@ -607,7 +617,7 @@ class AlarmScreenView extends StatelessWidget {
     }
 
     return settingsGroup(c, t('Prayer buzzes', 'تنبيهات الصلاة'), [
-      for (final pr in Prayer.values)
+      for (final pr in Prayer.onBand)
         SetRow(
           switch (pr) {
             Prayer.dhuhr => LucideIcons.sun,
@@ -830,6 +840,7 @@ class AlarmScreenView extends StatelessWidget {
         AlarmArmState.pending => 'Waiting',
         AlarmArmState.unknown => 'Not confirmed',
         AlarmArmState.none => 'Not set',
+        AlarmArmState.queued => 'After Maghrib',
       };
 
   static String _localizedStateLabel(BuildContext c, AlarmArmState s) {
@@ -839,6 +850,7 @@ class AlarmScreenView extends StatelessWidget {
       AlarmArmState.pending => l?.alarmStateWaiting ?? 'Waiting',
       AlarmArmState.unknown => l?.alarmStateNotConfirmed ?? 'Not confirmed',
       AlarmArmState.none => l?.alarmStateNotSet ?? 'Not set',
+      AlarmArmState.queued => 'After Maghrib',
     };
   }
 
@@ -847,6 +859,7 @@ class AlarmScreenView extends StatelessWidget {
         AlarmArmState.pending => C.blue,
         AlarmArmState.unknown => C.orange,
         AlarmArmState.none => C.blue,
+        AlarmArmState.queued => C.green,
       };
 
   static IconData _stateIcon(AlarmArmState s) => switch (s) {
@@ -854,6 +867,7 @@ class AlarmScreenView extends StatelessWidget {
         AlarmArmState.pending => LucideIcons.loader,
         AlarmArmState.unknown => LucideIcons.circleHelp,
         AlarmArmState.none => LucideIcons.alarmClock,
+        AlarmArmState.queued => LucideIcons.clock,
       };
 
   static String _stateHeadline(BuildContext c, AlarmArmState s) {
@@ -866,6 +880,7 @@ class AlarmScreenView extends StatelessWidget {
       AlarmArmState.unknown =>
         l?.alarmHeadlineUnknown ?? 'We cannot tell whether this will fire',
       AlarmArmState.none => l?.alarmHeadlineNone ?? 'No alarm is set',
+      AlarmArmState.queued => 'A prayer buzz is on the band now',
     };
   }
 
@@ -880,6 +895,8 @@ class AlarmScreenView extends StatelessWidget {
       AlarmArmState.unknown => l?.alarmDetailUnknown ??
           'This is the time the app last sent, but the band never confirmed it. Set it again while connected if you need to be sure.',
       AlarmArmState.none => null,
+      AlarmArmState.queued =>
+          'The band holds one alarm at a time. Fajr goes back on right after the next prayer buzz, and stays on all night from Maghrib.',
     };
   }
 }
@@ -911,7 +928,7 @@ class _DawnLine extends StatelessWidget {
     // FigCraft: 104 pt wide, 20 pt below the card's top edge.
     return ExcludeSemantics(
       child: Padding(padding: const EdgeInsets.only(top: S.x5), child: SizedBox(
-        width: 104,
+        width: 118, // room for "+15 min" (was clipped at 104)
         height: 160,
         child: Stack(children: [
           Positioned(

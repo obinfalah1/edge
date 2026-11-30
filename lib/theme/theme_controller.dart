@@ -126,6 +126,8 @@ class ThemeController extends ChangeNotifier {
 
   /// Adopt an imported choice without writing it back.
   Future<void> reloadFromPrefs() async {
+    // The app follows the sky; a restored Light/Dark pick is ignored.
+    if (_skyTimer != null) return;
     final prefs = await SharedPreferences.getInstance();
     final next = _parse(prefs.getString(_kChoice));
     if (next == _choice) return;

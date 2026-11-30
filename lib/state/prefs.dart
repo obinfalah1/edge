@@ -24,6 +24,9 @@ class Prefs {
     } catch (_) {/* reads fall back to defaults */}
   }
 
+  /// The loaded instance, for synchronous reads by helpers that take one.
+  static SharedPreferences? get instance => _sp;
+
   /// Refresh the synchronous cache after a backup restores settings.
   static Future<void> reload() async {
     _sp = await SharedPreferences.getInstance();

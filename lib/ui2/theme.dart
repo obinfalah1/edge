@@ -449,6 +449,10 @@ class Motion {
   static const base = Duration(milliseconds: 180);
   static const slow = Duration(milliseconds: 280);
 
+  /// The Today sea's frame step: ~15 fps is plenty for slow water. Ambient,
+  /// so it stops under reduced motion (see SukunSea).
+  static const seaFrame = Duration(milliseconds: 66);
+
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).
